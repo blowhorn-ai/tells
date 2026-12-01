@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tells.blowhorn.ai/schemas/v1/extension-discovery.schema.json",
+  "title": "Extension discovery",
+  "description": "Display-only extension probe result posted on client.surfaces.extensions and echoed on POST /api/report. schema_version stays 1. A miss, a timeout, or a probe that never started is inconclusive, not proof of absence. Nothing in this object changes the verdict. Stored catalog rows omit it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "catalog_version",
+    "enabled",
+    "browserFamily",
+    "idProbing",
+    "method",
+    "checked",
+    "detectedCount",
+    "budgetSkipped",
+    "probe_timeout_ms",
+    "batch_size",
+    "global_budget_ms",
+    "results",
+    "detected",
+    "inconclusive",
+    "idFree",
+    "limitations",
+    "note",
+    "insights"
+  ],
+  "properties": {
+    "catalog_version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+      "description": "Semver of the probe catalog that this run used."
+    },
+    "enabled": { "type": "boolean" },
+    "browserFamily": { "enum": ["chromium", "edge", "firefox", "safari", "other"] },
+    "idProbing": { "enum": ["ran", "unsupported", "refused"] },
+    "method": {
+      "enum": ["id_probe", "id_free", "both", "none"],
+      "description": "id_probe when only web-accessible resource probes ran, id_free when only the side-effect pass ran, both when both ran, none when neither ran."
+    },
+    "checked": { "type": "integer", "minimum": 0 },
+    "detectedCount": { "type": "integer", "minimum": 0 },
+    "budgetSkipped": { "type": "integer", "minimum": 0 },
+    "probe_timeout_ms": { "type": "integer", "minimum": 1 },
+    "batch_size": { "type": "integer", "minimum": 1 },
+    "global_budget_ms": { "type": "integer", "minimum": 1 },
+    "results": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/result" }
+    },
+    "detected": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/hit" }
+    },
+    "inconclusive": {
+      "description": "Probes that did not confirm presence: a miss, a timeout, or a probe that was not started because the time budget ran out.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/inconclusive" }
+    },
+    "idFree": { "$ref": "#/$defs/idFree" },
+    "limitations": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "note": { "type": "string", "minLength": 1 },
+    "insights": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/insight" }
+    }
+  },
+  "$defs": {
+    "category": {
+      "enum": [
+        "translator",
+        "writing_assistant",
+        "password_manager",
+        "developer",
+        "content_blocker",
+        "wallet",
+        "appearance"
+      ]
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind", "detected"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["fetch", "image", "style"] },
+        "detected": { "type": "boolean" },
+        "url": { "type": "string", "minLength": 1 },
+        "product_id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+        "store": { "enum": ["chrome", "edge"] },
+        "category": { "$ref": "#/$defs/category" }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "detected": { "const": false } },
+            "required": ["detected"]
+          },
+          "then": { "not": { "required": ["url"] } }
+        }
+      ]
+    },
+    "hit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "url", "kind"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "url": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["fetch", "image", "style"] },
+        "category": { "$ref": "#/$defs/category" }
+      }
+    },
+    "inconclusive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "reason"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "reason": { "enum": ["miss", "timeout", "skipped"] },
+        "product_id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+        "store": { "enum": ["chrome", "edge"] },
+        "category": { "$ref": "#/$defs/category" }
+      }
+    },
+    "idFree": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemeHits", "contentBlocker"],
+      "properties": {
+        "schemeHits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["scheme", "count", "class"],
+            "properties": {
+              "scheme": { "enum": ["chrome-extension", "moz-extension", "safari-web-extension", "webkit-extension"] },
+              "count": { "type": "integer", "minimum": 1 },
+              "class": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "contentBlocker": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["active", "class"],
+          "properties": {
+            "active": { "const": true },
+            "class": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "insight": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "text": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

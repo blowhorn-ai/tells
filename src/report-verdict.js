@@ -646,7 +646,7 @@ export function detectionMatrix(server, client) {
     rows.push(
       { name: "Browser data", status: "checked", notes: "Navigator, screen, storage, media, permissions, and client hints." },
       { name: "Browser fingerprint", status: "checked", notes: "Canvas, WebGL, audio, fonts, and graphics capability hashes." },
-      { name: "Fingerprint surfaces", status: "checked", notes: "Performance memory, resource timing, EME, speech voices, feature policy, and sensor surfaces." },
+      { name: "Fingerprint surfaces", status: "checked", notes: "Performance memory, resource timing, EME, speech voices, feature policy, sensor surfaces, and a capped extension discovery probe. Extension discovery is display-only, and a miss is inconclusive." },
       { name: "Performance memory pings", status: "checked", notes: "Heap used, heap total, and heap limit are sent with latency pings and checked for impossible values." },
       { name: "Worker consistency", status: "checked", notes: "Cross-context browser consistency checks." },
       { name: "WebRTC network clues", status: "checked", notes: "Candidate and address consistency signals." },

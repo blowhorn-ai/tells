@@ -1,5 +1,5 @@
 {
-  "catalog_version": "1.0.0",
+  "catalog_version": "1.0.1",
   "probe_timeout_ms": 900,
   "batch_size": 4,
   "max_probes": 32,
@@ -8,6 +8,7 @@
     {
       "product_id": "google-translate",
       "display_name": "Google Translate",
+      "category": "translator",
       "store": "chrome",
       "browser_family": "chromium",
       "extension_id": "aapbdbdomjkkjkaonfhkkikfgjllcleb",
@@ -21,6 +22,7 @@
     {
       "product_id": "grammarly",
       "display_name": "Grammarly",
+      "category": "writing_assistant",
       "store": "chrome",
       "browser_family": "chromium",
       "extension_id": "kbfnbcaeplbcioakkpcpgfkobkghlhen",
@@ -34,6 +36,7 @@
     {
       "product_id": "languagetool",
       "display_name": "LanguageTool",
+      "category": "writing_assistant",
       "store": "chrome",
       "browser_family": "chromium",
       "extension_id": "oldceeleldhonbafppcapldpdifcinji",
@@ -47,6 +50,7 @@
     {
       "product_id": "lastpass",
       "display_name": "LastPass",
+      "category": "password_manager",
       "store": "chrome",
       "browser_family": "chromium",
       "extension_id": "hdokiejnpimakedhajhdlcegeplioahd",
@@ -60,6 +64,7 @@
     {
       "product_id": "react-developer-tools",
       "display_name": "React Developer Tools",
+      "category": "developer",
       "store": "chrome",
       "browser_family": "chromium",
       "extension_id": "fmkadmapgofadopljbjfkapdkoienihi",
@@ -73,6 +78,7 @@
     {
       "product_id": "ublock-origin",
       "display_name": "uBlock Origin",
+      "category": "content_blocker",
       "store": "chrome",
       "browser_family": "chromium",
       "extension_id": "cjpalhdlnbpafiamejdnhcphjbkeiagm",
@@ -86,6 +92,7 @@
     {
       "product_id": "metamask",
       "display_name": "MetaMask",
+      "category": "wallet",
       "store": "chrome",
       "browser_family": "chromium",
       "extension_id": "nkbihfbeogaeaoehlefnkodbefgpgknn",
@@ -99,6 +106,7 @@
     {
       "product_id": "dark-reader",
       "display_name": "Dark Reader",
+      "category": "appearance",
       "store": "chrome",
       "browser_family": "chromium",
       "extension_id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
@@ -112,6 +120,7 @@
     {
       "product_id": "1password",
       "display_name": "1Password",
+      "category": "password_manager",
       "store": "chrome",
       "browser_family": "chromium",
       "extension_id": "aeblfdkhhhdcdjpifhhbdiojplfjncoa",
@@ -125,6 +134,7 @@
     {
       "product_id": "bitwarden",
       "display_name": "Bitwarden",
+      "category": "password_manager",
       "store": "chrome",
       "browser_family": "chromium",
       "extension_id": "nngceckbapebfimnlniiiahkandclblb",
@@ -138,6 +148,7 @@
     {
       "product_id": "grammarly",
       "display_name": "Grammarly",
+      "category": "writing_assistant",
       "store": "edge",
       "browser_family": "chromium",
       "extension_id": "cnlefmmeadmemmdciolhbnfeacpdfbkd",
@@ -151,6 +162,7 @@
     {
       "product_id": "ublock-origin",
       "display_name": "uBlock Origin",
+      "category": "content_blocker",
       "store": "edge",
       "browser_family": "chromium",
       "extension_id": "odfafepnkmbhccpbejgmiehpchacaeak",
@@ -164,6 +176,7 @@
     {
       "product_id": "bitwarden",
       "display_name": "Bitwarden",
+      "category": "password_manager",
       "store": "edge",
       "browser_family": "chromium",
       "extension_id": "jbkfoedolllekgbhcbcoahefnbanhhlh",
@@ -177,6 +190,7 @@
     {
       "product_id": "1password",
       "display_name": "1Password",
+      "category": "password_manager",
       "store": "edge",
       "browser_family": "chromium",
       "extension_id": "dppgmdbiimibapkepcbdbmkaabgiofem",
@@ -190,6 +204,7 @@
     {
       "product_id": "metamask",
       "display_name": "MetaMask",
+      "category": "wallet",
       "store": "edge",
       "browser_family": "chromium",
       "extension_id": "ejbalbakoplchlghecdalmeeeajnimhm",
@@ -203,6 +218,7 @@
     {
       "product_id": "dark-reader",
       "display_name": "Dark Reader",
+      "category": "appearance",
       "store": "edge",
       "browser_family": "chromium",
       "extension_id": "ifoakfbpdcdoeenechcleahebpibofpc",
@@ -216,6 +232,7 @@
     {
       "product_id": "lastpass",
       "display_name": "LastPass",
+      "category": "password_manager",
       "store": "edge",
       "browser_family": "chromium",
       "extension_id": "bbcinlkgjjkejfdpemiealijmmooekmp",
@@ -229,6 +246,7 @@
     {
       "product_id": "languagetool",
       "display_name": "LanguageTool",
+      "category": "writing_assistant",
       "store": "edge",
       "browser_family": "chromium",
       "extension_id": "hfjadhjooeceemgojogkhlppanjkbobc",
@@ -242,6 +260,7 @@
     {
       "product_id": "react-developer-tools",
       "display_name": "React Developer Tools",
+      "category": "developer",
       "store": "edge",
       "browser_family": "chromium",
       "extension_id": "gpphkfbcpidddadnkolkpfckpihlkkil",

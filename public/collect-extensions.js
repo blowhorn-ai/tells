@@ -1,7 +1,9 @@
 // Browser extension discovery. The probe list is the generated catalog, a curated
-// allow-list of public resources. Safari and Firefox are not probed by id. A miss is
-// not proof that an extension is absent, and nothing in this module changes the score.
+// allow-list of public resources. Safari and Firefox are not probed by id. A miss,
+// a timeout, or a probe that never started is inconclusive, not proof of absence.
+// Nothing in this module changes the score.
 
+import { buildExtensionInsights } from "./extension-insights.js";
 import { EXTENSION_PROBE_CATALOG } from "./generated/extension-probes.js";
 
 export const PARTIAL_PROBE_NOTE = "This is a partial probe of known public resources and visible side effects, not a complete inventory. Disabled extensions, dynamic resource URLs (use_dynamic_url), and Safari or Firefox extension ids cannot be seen this way. A resource that did not load is not proof that an extension is absent.";
@@ -106,18 +108,27 @@ export function selectExtensionProbes(catalog, { userAgent = "", userAgentData =
   };
 }
 
+export function discoveryMethod(idProbeRan, idFreeRan) {
+  if (idProbeRan && idFreeRan) return "both";
+  if (idProbeRan) return "id_probe";
+  if (idFreeRan) return "id_free";
+  return "none";
+}
+
 export function probeRequestFromCatalog(entry) {
   const path = String(entry.resource_path || "").replace(/^\//, "");
-  return {
+  const request = {
     name: entry.display_name,
     url: `chrome-extension://${entry.extension_id}/${path}`,
     kind: entry.method === "frame" ? "fetch" : entry.method,
     product_id: entry.product_id,
     store: entry.store
   };
+  if (entry.category) request.category = entry.category;
+  return request;
 }
 
-function publicProbeResult(probe, detected) {
+function publicProbeResult(probe, detected, reason) {
   const result = {
     name: probe.name,
     kind: probe.kind === "frame" ? "fetch" : probe.kind,
@@ -125,8 +136,34 @@ function publicProbeResult(probe, detected) {
   };
   if (probe.product_id) result.product_id = probe.product_id;
   if (probe.store) result.store = probe.store;
+  if (probe.category) result.category = probe.category;
   if (result.detected && probe.url) result.url = probe.url;
+  if (!result.detected) result.reason = reason || "miss";
   return result;
+}
+
+function reportProbeResult(result) {
+  const row = {
+    name: result.name,
+    kind: result.kind === "frame" ? "fetch" : result.kind,
+    detected: result.detected === true
+  };
+  if (result.product_id) row.product_id = result.product_id;
+  if (result.store) row.store = result.store;
+  if (result.category) row.category = result.category;
+  if (row.detected && result.url) row.url = result.url;
+  return row;
+}
+
+function inconclusiveFrom(probe, reason) {
+  const row = {
+    name: probe.name || "Probe not started",
+    reason
+  };
+  if (probe.product_id) row.product_id = probe.product_id;
+  if (probe.store) row.store = probe.store;
+  if (probe.category) row.category = probe.category;
+  return row;
 }
 
 // Image, style preload, or fetch. An iframe load also fires for a blocked
@@ -146,17 +183,17 @@ export function probeExtensionResource(probe, overrides = {}) {
     let settled = false;
     let element = null;
     let timer = null;
-    const finish = (detected) => {
+    const finish = (detected, reason = "miss") => {
       if (settled) return;
       settled = true;
       if (timer != null) clearTimeoutFn(timer);
       if (element?.remove) element.remove();
-      resolve(publicProbeResult(probe, detected));
+      resolve(publicProbeResult(probe, detected, detected ? undefined : reason));
     };
     const controller = typeof AbortControllerCtor === "function" ? new AbortControllerCtor() : null;
     timer = setTimeoutFn(() => {
       controller?.abort();
-      finish(false);
+      finish(false, "timeout");
     }, timeoutMs);
 
     if (kind === "image") {
@@ -215,24 +252,33 @@ export async function probeInBatches(probes, options) {
   const startedAt = now();
   const results = [];
   let skipped = 0;
+  let skippedProbes = [];
   for (let index = 0; index < list.length; index += batchSize) {
     if (Number.isFinite(budgetMs) && now() - startedAt >= budgetMs) {
-      skipped += list.length - index;
+      skippedProbes = list.slice(index);
+      skipped += skippedProbes.length;
       break;
     }
     const batch = list.slice(index, index + batchSize);
     const batchResults = await Promise.all(batch.map(async (item) => {
       try {
         const result = await options.probe(item);
-        if (result && typeof result === "object" && "detected" in result) return result;
-        return publicProbeResult(item, result === true);
+        if (result && typeof result === "object" && "detected" in result) {
+          if (result.detected === true) {
+            const hit = { ...result };
+            delete hit.reason;
+            return hit;
+          }
+          return { ...result, detected: false, reason: result.reason || "miss" };
+        }
+        return publicProbeResult(item, result === true, result === true ? undefined : "miss");
       } catch {
-        return publicProbeResult(item, false);
+        return publicProbeResult(item, false, "miss");
       }
     }));
     results.push(...batchResults);
   }
-  return { results, skipped };
+  return { results, skipped, skippedProbes };
 }
 
 export function collectSchemeHits(doc) {
@@ -354,8 +400,9 @@ export async function collectExtensions(env = globalThis, catalog = EXTENSION_PR
     userAgentData: nav.userAgentData || null
   });
   const hooks = env?.probeHooks || {};
-  let results = [];
+  let rawResults = [];
   let budgetSkipped = 0;
+  let skippedProbes = [];
   if (selection.idProbing === "ran") {
     const batched = await probeInBatches(selection.probes.map(probeRequestFromCatalog), {
       batchSize: catalog.batch_size,
@@ -371,24 +418,42 @@ export async function collectExtensions(env = globalThis, catalog = EXTENSION_PR
         AbortController: hooks.AbortController
       })
     });
-    results = batched.results;
+    rawResults = batched.results;
     budgetSkipped = batched.skipped;
+    skippedProbes = batched.skippedProbes || [];
   }
   const doc = hooks.document || env?.document;
   const getComputedStyle = hooks.getComputedStyle || env?.getComputedStyle?.bind?.(env);
   const idFree = collectIdFreeFindings(doc, getComputedStyle);
-  const detected = results.filter((item) => item.detected);
-  return {
+  const results = rawResults.map(reportProbeResult);
+  const detected = results.filter((item) => item.detected).map(({ name, url, kind, category }) => {
+    const hit = { name, url, kind };
+    if (category) hit.category = category;
+    return hit;
+  });
+  const inconclusive = [
+    ...rawResults.filter((item) => !item.detected).map((item) => inconclusiveFrom(item, item.reason || "miss")),
+    ...skippedProbes.map((probe) => inconclusiveFrom(probe, "skipped"))
+  ];
+  const report = {
+    catalog_version: String(catalog.catalog_version || ""),
     enabled: true,
-    checked: results.length,
-    detectedCount: detected.length,
-    detected: detected.map(({ name, url, kind }) => ({ name, url, kind })),
-    results,
     browserFamily: selection.browserFamily,
     idProbing: selection.idProbing,
-    limitations: limitationLines(selection, budgetSkipped),
-    idFree,
+    method: discoveryMethod(selection.idProbing === "ran", true),
+    checked: results.length,
+    detectedCount: detected.length,
     budgetSkipped,
+    probe_timeout_ms: catalog.probe_timeout_ms,
+    batch_size: catalog.batch_size,
+    global_budget_ms: catalog.global_budget_ms,
+    results,
+    detected,
+    inconclusive,
+    idFree,
+    limitations: limitationLines(selection, budgetSkipped),
     note: PARTIAL_PROBE_NOTE
   };
+  report.insights = buildExtensionInsights(report);
+  return report;
 }

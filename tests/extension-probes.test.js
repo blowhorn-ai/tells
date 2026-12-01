@@ -22,6 +22,7 @@ function probe(overrides) {
   return {
     product_id: "fixture-tool",
     display_name: "Fixture",
+    category: "developer",
     store: "chrome",
     browser_family: "chromium",
     extension_id: "a".repeat(32),
@@ -50,7 +51,22 @@ describe("extension probe catalog", () => {
     const result = validateExtensionProbeCatalog(catalog, schema);
     expect(result.errors).toEqual([]);
     expect(result.ok).toBe(true);
-    expect(catalog.catalog_version).toBe("1.0.0");
+    expect(catalog.catalog_version).toBe("1.0.1");
+    const categories = {
+      "google-translate": "translator",
+      grammarly: "writing_assistant",
+      languagetool: "writing_assistant",
+      lastpass: "password_manager",
+      "react-developer-tools": "developer",
+      "ublock-origin": "content_blocker",
+      metamask: "wallet",
+      "dark-reader": "appearance",
+      "1password": "password_manager",
+      bitwarden: "password_manager"
+    };
+    for (const entry of catalog.probes) {
+      expect(entry.category, entry.product_id).toBe(categories[entry.product_id]);
+    }
     expect(catalog.probe_timeout_ms).toBe(900);
     expect(catalog.max_probes).toBe(32);
     expect(catalog.probes.length).toBeLessThanOrEqual(catalog.max_probes);

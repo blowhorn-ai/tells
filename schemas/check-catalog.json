@@ -1,5 +1,5 @@
 {
-  "catalog_version": "1.0.4",
+  "catalog_version": "1.0.5",
   "checks": [
     {
       "id": "request-profile",
@@ -447,9 +447,9 @@
       "id": "fingerprint-surfaces",
       "name": "Fingerprint surfaces",
       "group": "fingerprint",
-      "since": "v0.2.0",
+      "since": "master",
       "reads": [
-        "Capped catalog of public Chromium extension resources (Chrome Web Store ids, plus Edge add-on ids where an official listing exists), and on every browser an id-free pass for extension-scheme URLs and a content-blocker bait. Safari and Firefox are not probed by id. Results are display-only and are not scored.",
+        "Capped catalog of public Chromium extension resources (Chrome Web Store ids, plus Edge add-on ids where an official listing exists), and on every browser an id-free pass for extension-scheme URLs and a content-blocker bait. Safari and Firefox are not probed by id. A miss is inconclusive, not proof of absence. The report and the JSON export include the probe catalog version, method, timeouts, categories, and plain-language insights. Stored catalog rows omit per-product probe hits. Results are display-only and are not scored.",
         "Speech synthesis voices",
         "Media and DRM capability, sensor availability, document policy, DevTools state"
       ],

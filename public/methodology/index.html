@@ -109,7 +109,7 @@
         <code>schema_version</code> are not on the new scale.</p>
       <p>The check catalog,
         <a href="https://github.com/blowhorn-ai/tells/blob/master/schemas/check-catalog.json"><code>schemas/check-catalog.json</code></a>,
-        has <code>catalog_version</code>. <code>catalog_version</code> is 1.0.4.
+        has <code>catalog_version</code>. <code>catalog_version</code> is 1.0.5.
         It is the semver of that file. The file lists every check and every scored
         reason that already ships. <code>catalog_version</code> is not a field on
         <code>/api/report</code>. The
@@ -135,6 +135,14 @@
         invisible to an id probe. None of these hits change the score. A password
         manager, a translator, or a content blocker does not move a run toward
         <code>likely_bot</code>.</p>
+      <p>The report and the JSON export (Download JSON and Copy JSON, the same
+        <code>POST /api/report</code> body) include these fields under
+        <code>client.surfaces.extensions</code>
+        (<code>schemas/extension-discovery.schema.json</code>): the probe catalog
+        version, the method, timeouts and budget, each result's category,
+        inconclusive rows, and plain-language insights. Stored catalog rows still
+        omit probe hits, including names, ids, URLs, categories, and insight text
+        (issue 106).</p>
     </section>
 
     <section class="panel card card-paper">

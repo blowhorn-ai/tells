@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="What the Fingerprint surfaces check reads, how Pass, Warning, Fail and Not available are decided, and the points it can subtract. Catalog 1.0.4.">
+  <meta name="description" content="What the Fingerprint surfaces check reads, how Pass, Warning, Fail and Not available are decided, and the points it can subtract. Catalog 1.0.5.">
   <meta name="theme-color" content="#1E2117" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <title>Fingerprint surfaces check | Blowhorn Tells</title>
@@ -47,11 +47,11 @@
   <main id="main" class="wrap doc-page">
     <p class="eyebrow"><a href="/checks/">Check guide</a> · Fingerprint consistency</p>
     <h1>Fingerprint surfaces</h1>
-    <p class="lede">Group: fingerprint. Since v0.2.0. Catalog 1.0.4.</p>
+    <p class="lede">Group: fingerprint. Since master. Catalog 1.0.5.</p>
     <section class="panel card card-field">
       <h2>What Tells reads</h2>
       <ul>
-          <li>Capped catalog of public Chromium extension resources (Chrome Web Store ids, plus Edge add-on ids where an official listing exists), and on every browser an id-free pass for extension-scheme URLs and a content-blocker bait. Safari and Firefox are not probed by id. Results are display-only and are not scored.</li>
+          <li>Capped catalog of public Chromium extension resources (Chrome Web Store ids, plus Edge add-on ids where an official listing exists), and on every browser an id-free pass for extension-scheme URLs and a content-blocker bait. Safari and Firefox are not probed by id. A miss is inconclusive, not proof of absence. The report and the JSON export include the probe catalog version, method, timeouts, categories, and plain-language insights. Stored catalog rows omit per-product probe hits. Results are display-only and are not scored.</li>
           <li>Speech synthesis voices</li>
           <li>Media and DRM capability, sensor availability, document policy, DevTools state</li>
       </ul>

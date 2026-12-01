@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://tells.blowhorn.ai/schemas/v1/report.schema.json",
   "title": "POST /api/report response",
-  "description": "The success body of POST /api/report, which Download JSON and Copy JSON serialize unchanged. schema_version 1 is the v1 schema family. Error bodies ({ ok: false, error }) are not this document. Check rows (schemas/check-row.schema.json) are built on the page from this body and are not a field of it. client echoes the posted readings, so keys beyond the ones named here are allowed; interaction and fingerprints.stability, when present, are the server-derived documents.",
+  "description": "The success body of POST /api/report, which Download JSON and Copy JSON serialize unchanged. schema_version 1 is the v1 schema family. Error bodies ({ ok: false, error }) are not this document. Check rows (schemas/check-row.schema.json) are built on the page from this body and are not a field of it. client echoes the posted readings, so keys beyond the ones named here are allowed; interaction and fingerprints.stability, when present, are the server-derived documents. client.surfaces.extensions, when present, is the extension discovery object.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "ok", "receivedAt", "verdict", "server", "client", "detections"],
@@ -28,6 +28,14 @@
           "additionalProperties": true,
           "properties": {
             "stability": { "$ref": "https://tells.blowhorn.ai/schemas/v1/fingerprint-stability.schema.json" }
+          }
+        },
+        "surfaces": {
+          "description": "Browser surface readings the page posted. Keys other than extensions stay open. extensions, when present, is the extension discovery object.",
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "extensions": { "$ref": "https://tells.blowhorn.ai/schemas/v1/extension-discovery.schema.json" }
           }
         }
       }

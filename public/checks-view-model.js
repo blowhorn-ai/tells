@@ -1,3 +1,4 @@
+import { buildExtensionInsights, extensionMethodLabel } from "./extension-insights.js";
 import { STABILITY_SURFACES } from "./fingerprint-stability.js";
 import { INTERACTION_CHECK_IDS } from "./interaction-checks.js";
 import { buildWebRtcComparison, buildWorkerConsistencyRows } from "./report-view-model.js";
@@ -301,10 +302,39 @@ export function buildCheckRows(report) {
 
 // A check that could not run: result is the short raw reason (details only), summary the plain sentence.
 function extensionSurfaceSummary(extensions) {
-  if (!extensions?.enabled) return "Extension probe did not run";
-  if (extensions.idProbing === "unsupported") return "Extension ids are not probed in this browser";
-  if (extensions.idProbing === "refused") return "Extension id probes were not run";
-  return `${extensions.detectedCount || 0} of ${extensions.checked || 0} extensions visible`;
+  if (!extensions?.enabled || Array.isArray(extensions)) return "Extension probe did not run";
+  if (!extensions.method && !extensions.catalog_version && !(Array.isArray(extensions.insights) && extensions.insights.length)) {
+    if (extensions.idProbing === "unsupported") return "Extension ids are not probed in this browser";
+    if (extensions.idProbing === "refused") return "Extension id probes were not run";
+    return `${extensions.detectedCount || 0} of ${extensions.checked || 0} extensions visible`;
+  }
+  const method = extensionMethodLabel(extensions.method);
+  const found = Number.isInteger(extensions.detectedCount) ? extensions.detectedCount : 0;
+  const checked = Number.isInteger(extensions.checked) ? extensions.checked : 0;
+  const count = `${found} of ${checked} named extensions visible`;
+  const insights = Array.isArray(extensions.insights) && extensions.insights.length
+    ? extensions.insights
+    : buildExtensionInsights(extensions);
+  if (extensions.idProbing === "unsupported") {
+    const browser = insights.find((item) => item.id === "safari_unsupported" || item.id === "firefox_unsupported");
+    const line = browser ? firstSentence(browser.text) : "Extension ids are not probed in this browser.";
+    return `${method}: ${line}`;
+  }
+  if (extensions.idProbing === "refused") {
+    return `${method}: Extension id probes were not run. ${count}.`;
+  }
+  const notable = insights.find((item) => !["count", "partial_probe", "id_free_pass"].includes(item.id));
+  if (notable) return `${method}: ${count}. ${firstSentence(notable.text)}`;
+  const countInsight = insights.find((item) => item.id === "count");
+  if (Number(extensions.budgetSkipped) > 0 && countInsight) return `${method}: ${countInsight.text}`;
+  return `${method}: ${count}.`;
+}
+
+function firstSentence(text) {
+  const value = String(text || "").trim();
+  const end = value.indexOf(". ");
+  if (end === -1) return value;
+  return value.slice(0, end + 1);
 }
 
 function na(result, summary) {

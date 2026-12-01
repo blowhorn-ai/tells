@@ -1,4 +1,5 @@
 import { $ } from "./dom.js";
+import { extensionMethodLabel } from "./extension-insights.js";
 import { bool, escapeHtml, formatMs } from "./utils.js";
 import {
   buildMediaDrmSummary,
@@ -135,36 +136,85 @@ function renderSensorVisual(report) {
   `;
 }
 
+const CATEGORY_LABELS = {
+  translator: "translator",
+  writing_assistant: "writing assistant",
+  password_manager: "password manager",
+  developer: "developer",
+  content_blocker: "content blocker",
+  wallet: "wallet",
+  appearance: "appearance"
+};
+
+function productLabel(row) {
+  const category = CATEGORY_LABELS[row?.category];
+  return category ? `${row.name} (${category})` : row?.name || "Probe not started";
+}
+
+function inconclusiveStatus(reason) {
+  if (reason === "timeout") return "inconclusive, timed out";
+  if (reason === "skipped") return "inconclusive, not started";
+  return "inconclusive";
+}
+
+function metric(label, value) {
+  const shown = value == null || value === "" ? "n/a" : value;
+  return `<span>${escapeHtml(label)}</span><strong>${escapeHtml(shown)}</strong>`;
+}
+
 export function extensionProbeSummaryHtml(summary) {
   const idLabel = summary.idProbing === "unsupported"
     ? "not supported in this browser"
     : summary.idProbing === "refused"
       ? "not run, list over the cap"
-      : "ran";
-  const rows = summary.results.map((extension) => `
-        <span class="${extension.detected ? "is-good" : "is-missing"}">
-          ${escapeHtml(extension.name)}
-          <strong>${extension.detected ? "found" : "not found"}</strong>
+      : summary.idProbing === "ran"
+        ? "ran"
+        : "n/a";
+  const detected = Array.isArray(summary.detected) ? summary.detected : [];
+  const inconclusive = Array.isArray(summary.inconclusive) ? summary.inconclusive : [];
+  const insights = Array.isArray(summary.insights) ? summary.insights : [];
+  const detectedRows = detected.map((extension) => `
+        <span class="is-good">
+          ${escapeHtml(productLabel(extension))}
+          <strong>found</strong>
+        </span>`).join("");
+  const inconclusiveRows = inconclusive.map((extension) => `
+        <span class="is-missing">
+          ${escapeHtml(productLabel(extension))}
+          <strong>${escapeHtml(inconclusiveStatus(extension.reason))}</strong>
         </span>`).join("");
   const classes = summary.idFreeClasses.length
     ? `<div class="check-grid">${summary.idFreeClasses.map((label) => `<span class="is-missing">${escapeHtml(label)}</span>`).join("")}</div>`
     : `<p class="muted">No extension-scheme URLs or content-blocker bait matches.</p>`;
+  const insightProse = insights.length
+    ? `<h3>Insights</h3>${insights.map((item) => `<p>${escapeHtml(item.text)}</p>`).join("")}`
+    : "";
   const limits = summary.limitations.length
     ? `<ul>${summary.limitations.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`
     : "";
+  const named = detectedRows || inconclusiveRows
+    ? `<h3>Detected</h3><div class="check-grid">${detectedRows || `<span class="muted">No named extensions were detected.</span>`}</div>
+    <h3>Inconclusive</h3><div class="check-grid">${inconclusiveRows || `<span class="muted">No inconclusive probes.</span>`}</div>`
+    : `<div class="check-grid"><span class="muted">No named extension resources were probed.</span></div>`;
   return `
     <p>${escapeHtml(summary.note)}</p>
     <div class="metric-row">
-      <span>Checked</span><strong>${escapeHtml(summary.checked)}</strong>
-      <span>Detected</span><strong>${escapeHtml(summary.detectedCount)}</strong>
-      <span>Browser</span><strong>${escapeHtml(summary.browserFamily || "n/a")}</strong>
-      <span>ID probes</span><strong>${escapeHtml(idLabel)}</strong>
+      ${metric("Catalog", summary.catalogVersion)}
+      ${metric("Browser", summary.browserFamily)}
+      ${metric("Method", summary.method ? extensionMethodLabel(summary.method) : null)}
+      ${metric("Probes run", summary.checked)}
+      ${metric("Detected", summary.detectedCount)}
+      ${metric("Inconclusive", inconclusive.length)}
+      ${metric("Timeout", summary.probeTimeoutMs == null ? null : formatMs(summary.probeTimeoutMs))}
+      ${metric("Batch", summary.batchSize)}
+      ${metric("Budget", summary.globalBudgetMs == null ? null : formatMs(summary.globalBudgetMs))}
+      ${metric("Not started", summary.budgetSkipped || 0)}
+      ${metric("ID probes", idLabel)}
     </div>
-    <div class="check-grid">
-      ${rows || `<span class="muted">No named extension resources were probed.</span>`}
-    </div>
+    ${named}
     <h3>Visible side effects</h3>
     ${classes}
+    ${insightProse}
     ${limits}
   `;
 }

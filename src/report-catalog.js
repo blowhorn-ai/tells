@@ -1,6 +1,7 @@
 // The reports catalog: a redacted record of each visitor report, kept so the checks can be reported on later.
 // Redaction is an allow list. Nothing is copied that is not named here: no IP address, no headers, no WebRTC
-// candidates, no fingerprint values, no URLs and no referrer.
+// candidates, no fingerprint values, no URLs and no referrer. Extension discovery is not named here either:
+// no product names, ids, URLs, categories, insight text, or scheme URLs, and no coarse aggregates.
 
 import catalog from "../schemas/check-catalog.json" with { type: "json" };
 import { BUDGET, computeMode } from "./report-budget.js";

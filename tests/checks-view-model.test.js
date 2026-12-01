@@ -268,6 +268,41 @@ describe("verdict card fields", () => {
     expect(byName(buildCheckRows(report({ client: extensions })))["Fingerprint surfaces"]).toMatchObject({ status: "pass", summary: "1 of 10 extensions visible" });
     const safari = { ...goodClient, surfaces: { extensions: { enabled: true, detectedCount: 0, checked: 0, idProbing: "unsupported" } } };
     expect(byName(buildCheckRows(report({ client: safari })))["Fingerprint surfaces"].summary).toBe("Extension ids are not probed in this browser");
+    const detailed = {
+      ...goodClient,
+      surfaces: {
+        extensions: {
+          enabled: true,
+          method: "both",
+          idProbing: "ran",
+          browserFamily: "chromium",
+          catalog_version: "1.0.1",
+          detectedCount: 1,
+          checked: 10,
+          budgetSkipped: 0,
+          results: [{ name: "1Password", detected: true, category: "password_manager", kind: "fetch" }]
+        }
+      }
+    };
+    const detailedSummary = byName(buildCheckRows(report({ client: detailed })))["Fingerprint surfaces"].summary;
+    expect(detailedSummary).toContain("ID probes and side effects");
+    expect(detailedSummary).toContain("1 of 10 named extensions visible");
+    expect(detailedSummary).toContain("A password manager is present, which is typical of real users.");
+    const safariDetail = {
+      ...goodClient,
+      surfaces: {
+        extensions: {
+          enabled: true,
+          method: "id_free",
+          idProbing: "unsupported",
+          browserFamily: "safari",
+          detectedCount: 0,
+          checked: 0
+        }
+      }
+    };
+    expect(byName(buildCheckRows(report({ client: safariDetail })))["Fingerprint surfaces"].summary)
+      .toBe("Side effects only: Safari cannot be ID-probed.");
   });
 
   it("summarises a flagged check in plain words and keeps the server message as the finding", () => {

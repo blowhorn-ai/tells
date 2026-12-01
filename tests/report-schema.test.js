@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020.js";
+import { collectExtensions } from "../public/collect-extensions.js";
 import { buildReportDownload, reportJson } from "../public/controls.js";
+import { buildExtensionInsights } from "../public/extension-insights.js";
 import { buildInteractionReport } from "../public/collect-interaction.js";
 import { INTERACTION_CHECK_IDS } from "../public/interaction-checks.js";
 import { REASON_IDS } from "../src/report-verdict.js";
@@ -18,7 +20,8 @@ const ajv = new Ajv2020({ allErrors: true, strict: false });
 for (const name of [
   "cloudflare-bot-management.schema.json",
   "interaction-report.schema.json",
-  "fingerprint-stability.schema.json"
+  "fingerprint-stability.schema.json",
+  "extension-discovery.schema.json"
 ]) {
   ajv.addSchema(loadSchema(name));
 }
@@ -134,6 +137,73 @@ describe("report and check schemas", () => {
     expect(explain(validateReport, downloaded)).toBe("");
     expect(downloaded.schema_version).toBe(SCHEMA_VERSION);
     expect(reportJson(body)).toBe(file.body);
+  });
+
+  it("echoes extension discovery in the report body and the download JSON", async () => {
+    const extensions = await collectExtensions({
+      navigator: {
+        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+      },
+      document: {
+        documentElement: { outerHTML: "<html></html>" },
+        body: { appendChild() {} },
+        createElement() {
+          return { style: {}, setAttribute() {}, remove() {}, textContent: "" };
+        }
+      },
+      getComputedStyle: () => ({ display: "block", visibility: "visible", height: "2px", width: "2px" }),
+      probeHooks: {
+        setTimeout: () => 1,
+        clearTimeout() {},
+        fetch: async () => ({ ok: false }),
+        Image: class {
+          set src(_) { this.onerror?.(); }
+        }
+      }
+    });
+    const passwordManager = extensions.results.find((row) => row.category === "password_manager");
+    passwordManager.detected = true;
+    passwordManager.url = "chrome-extension://example/overlay.html";
+    extensions.detected = [{
+      name: passwordManager.name,
+      url: passwordManager.url,
+      kind: passwordManager.kind,
+      category: passwordManager.category
+    }];
+    extensions.detectedCount = 1;
+    extensions.inconclusive = extensions.inconclusive.filter((row) => row.product_id !== passwordManager.product_id || row.store !== passwordManager.store);
+    extensions.insights = buildExtensionInsights(extensions);
+
+    const body = await postReport({ surfaces: { extensions } });
+    expect(explain(validateReport, body)).toBe("");
+    const echoed = body.client.surfaces.extensions;
+    expect(echoed.catalog_version).toBe(extensions.catalog_version);
+    expect(echoed.method).toBe("both");
+    expect(echoed.insights.map((item) => item.id)).toEqual(expect.arrayContaining(["password_manager", "partial_probe"]));
+    expect(echoed.inconclusive.length).toBeGreaterThan(0);
+    expect(echoed.inconclusive.every((row) => row.reason === "miss" || row.reason === "timeout" || row.reason === "skipped")).toBe(true);
+    expect(echoed.results.find((row) => row.detected).category).toBe("password_manager");
+
+    const file = buildReportDownload(body, new Date("2026-11-16T12:00:00.000Z"));
+    const downloaded = JSON.parse(file.body);
+    expect(explain(validateReport, downloaded)).toBe("");
+    expect(downloaded.client.surfaces.extensions).toEqual(echoed);
+    expect(reportJson(body)).toBe(file.body);
+    expect(file.body).toContain(echoed.catalog_version);
+    expect(file.body).toContain("A password manager is present");
+
+    const extra = structuredClone(body);
+    extra.client.surfaces.extensions.not_a_field = true;
+    expect(validateReport(extra)).toBe(false);
+
+    const withMissUrl = structuredClone(body);
+    const miss = withMissUrl.client.surfaces.extensions.results.find((row) => row.detected === false);
+    miss.url = "chrome-extension://example/miss.png";
+    expect(validateReport(withMissUrl)).toBe(false);
+
+    const validateExtensions = ajv.getSchema("https://tells.blowhorn.ai/schemas/v1/extension-discovery.schema.json");
+    expect(validateExtensions(extensions)).toBe(true);
+    expect(validateExtensions({ ...extensions, extra: true })).toBe(false);
   });
 
   it("rejects a response that drops schema_version or adds a field", async () => {
