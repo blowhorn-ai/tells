@@ -53,7 +53,7 @@
       score belongs to. The points and the rule for each check live in the catalog.
       This page links that catalog. It does not repeat it.</p>
 
-    <!-- Four sections, four variants. The footer panel is card-plain, so the last section is not. -->
+    <!-- Five sections, five variants. The footer panel is card-plain too, so the last section is not. -->
     <section class="panel card card-dispatch">
       <h2>The score and the verdict</h2>
       <p>The score runs from 0 to 100. It starts at 100. Each finding subtracts points.
@@ -109,11 +109,32 @@
         <code>schema_version</code> are not on the new scale.</p>
       <p>The check catalog,
         <a href="https://github.com/blowhorn-ai/tells/blob/master/schemas/check-catalog.json"><code>schemas/check-catalog.json</code></a>,
-        has <code>catalog_version</code>. <code>catalog_version</code> is 1.0.3.
+        has <code>catalog_version</code>. <code>catalog_version</code> is 1.0.4.
         It is the semver of that file. The file lists every check and every scored
         reason that already ships. <code>catalog_version</code> is not a field on
         <code>/api/report</code>. The
         <a href="/checks/changelog/">changelog</a> records each catalog version.</p>
+    </section>
+
+    <section class="panel card card-plain">
+      <h2>Extension probes</h2>
+      <p>Extension discovery is a partial probe of known public resources and visible
+        side effects, not a complete inventory. On Chrome, Edge, and other Chromium
+        browsers, Tells requests a capped list of web-accessible files from a
+        versioned catalog of official store listings. Edge is probed with Edge
+        add-on ids and with Chrome Web Store ids, because a Chrome install keeps
+        the Chrome id. Safari and Firefox are not probed by id: their extension
+        URLs use a per-install or per-launch UUID
+        (<code>safari-web-extension://</code>, <code>moz-extension://</code>).</p>
+      <p>Every browser also gets an id-free pass: a walk of the page for those
+        extension URL schemes, and a single labelled bait element that a content
+        blocker may hide. A hit on the bait is reported as a content blocker being
+        active, not as a brand. A file that does not load is not proof that an
+        extension is absent. Disabled extensions, <code>use_dynamic_url</code>
+        resources, and a content security policy that blocks the request are
+        invisible to an id probe. None of these hits change the score. A password
+        manager, a translator, or a content blocker does not move a run toward
+        <code>likely_bot</code>.</p>
     </section>
 
     <section class="panel card card-paper">

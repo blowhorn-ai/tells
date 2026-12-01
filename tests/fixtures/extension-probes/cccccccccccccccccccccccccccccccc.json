@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Fixture that is not in the curated catalog",
+  "web_accessible_resources": [
+    {
+      "resources": ["should-not-be-imported.png"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

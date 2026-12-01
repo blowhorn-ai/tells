@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tells.blowhorn.ai/schemas/v1/extension-probes.schema.json",
+  "title": "Extension probe catalog",
+  "description": "Curated allow-list of public Chromium extension resources Tells may probe. catalog_version is the semver of this file. The refresh tool may update an entry that is already listed. It must not add a product or an extension id that is not already here, and it must not crawl a store or import another site's detector list. display_only entries are shown to the visitor and are not scored. A miss is not proof of absence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["catalog_version", "probe_timeout_ms", "batch_size", "max_probes", "global_budget_ms", "probes"],
+  "properties": {
+    "catalog_version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "probe_timeout_ms": { "type": "integer", "minimum": 1 },
+    "batch_size": { "type": "integer", "minimum": 1 },
+    "max_probes": { "type": "integer", "minimum": 1 },
+    "global_budget_ms": { "type": "integer", "minimum": 1 },
+    "probes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/probe" }
+    }
+  },
+  "$defs": {
+    "probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "product_id",
+        "display_name",
+        "store",
+        "browser_family",
+        "extension_id",
+        "resource_path",
+        "method",
+        "display_only",
+        "source_url",
+        "last_verified"
+      ],
+      "properties": {
+        "product_id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+        "display_name": { "type": "string", "minLength": 1 },
+        "store": { "enum": ["chrome", "edge"] },
+        "browser_family": { "const": "chromium" },
+        "extension_id": { "type": "string", "pattern": "^[a-p]{32}$" },
+        "resource_path": { "type": "string", "minLength": 1, "pattern": "^[^\\s]+$" },
+        "method": { "enum": ["fetch", "image", "style"] },
+        "display_only": { "const": true },
+        "source_url": { "type": "string", "pattern": "^https://\\S+$" },
+        "source_manifest_url": { "type": "string", "minLength": 1 },
+        "last_verified": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "notes": { "type": "string", "minLength": 1 },
+        "matches": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

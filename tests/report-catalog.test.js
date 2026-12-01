@@ -48,6 +48,54 @@ describe("redactReport", () => {
     }
   });
 
+  it("does not store extension probe names, ids, or urls", () => {
+    const report = {
+      ...sample,
+      client: {
+        ...sample.client,
+        surfaces: {
+          extensions: {
+            enabled: true,
+            detectedCount: 2,
+            detected: [
+              {
+                name: "Grammarly",
+                url: "chrome-extension://kbfnbcaeplbcioakkpcpgfkobkghlhen/src/css/Grammarly-fonts.styles.css",
+                kind: "style"
+              },
+              {
+                name: "1Password",
+                url: "chrome-extension://aeblfdkhhhdcdjpifhhbdiojplfjncoa/app/app.html",
+                kind: "fetch"
+              }
+            ],
+            results: [
+              { name: "uBlock Origin", detected: false, kind: "image" }
+            ],
+            idFree: {
+              schemeHits: [{ scheme: "moz-extension", count: 1, class: "firefox extension scheme url" }],
+              contentBlocker: { active: true, class: "a content blocker appears to be active" }
+            }
+          }
+        }
+      }
+    };
+    const text = JSON.stringify(redactReport(report, RUN, new Date("2026-11-25T12:00:00Z")));
+    for (const secret of [
+      "Grammarly",
+      "1Password",
+      "uBlock Origin",
+      "kbfnbcaeplbcioakkpcpgfkobkghlhen",
+      "aeblfdkhhhdcdjpifhhbdiojplfjncoa",
+      "chrome-extension://",
+      "Grammarly-fonts",
+      "moz-extension",
+      "content blocker"
+    ]) {
+      expect(text).not.toContain(secret);
+    }
+  });
+
   it("names user agents by family", () => {
     expect(uaFamily("Mozilla/5.0 Firefox/130.0")).toBe("Firefox 130");
     expect(uaFamily("curl/8.0")).toBe("Other");

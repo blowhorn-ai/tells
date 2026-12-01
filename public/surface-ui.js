@@ -135,6 +135,40 @@ function renderSensorVisual(report) {
   `;
 }
 
+export function extensionProbeSummaryHtml(summary) {
+  const idLabel = summary.idProbing === "unsupported"
+    ? "not supported in this browser"
+    : summary.idProbing === "refused"
+      ? "not run, list over the cap"
+      : "ran";
+  const rows = summary.results.map((extension) => `
+        <span class="${extension.detected ? "is-good" : "is-missing"}">
+          ${escapeHtml(extension.name)}
+          <strong>${extension.detected ? "found" : "not found"}</strong>
+        </span>`).join("");
+  const classes = summary.idFreeClasses.length
+    ? `<div class="check-grid">${summary.idFreeClasses.map((label) => `<span class="is-missing">${escapeHtml(label)}</span>`).join("")}</div>`
+    : `<p class="muted">No extension-scheme URLs or content-blocker bait matches.</p>`;
+  const limits = summary.limitations.length
+    ? `<ul>${summary.limitations.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`
+    : "";
+  return `
+    <p>${escapeHtml(summary.note)}</p>
+    <div class="metric-row">
+      <span>Checked</span><strong>${escapeHtml(summary.checked)}</strong>
+      <span>Detected</span><strong>${escapeHtml(summary.detectedCount)}</strong>
+      <span>Browser</span><strong>${escapeHtml(summary.browserFamily || "n/a")}</strong>
+      <span>ID probes</span><strong>${escapeHtml(idLabel)}</strong>
+    </div>
+    <div class="check-grid">
+      ${rows || `<span class="muted">No named extension resources were probed.</span>`}
+    </div>
+    <h3>Visible side effects</h3>
+    ${classes}
+    ${limits}
+  `;
+}
+
 function renderExtensionProbeSummary(report) {
   const el = $("#extensionProbeSummary");
   const summary = buildExtensionProbeSummary(report);
@@ -145,20 +179,7 @@ function renderExtensionProbeSummary(report) {
   }
 
   el.className = "visual-block";
-  el.innerHTML = `
-    <div class="metric-row">
-      <span>Checked</span><strong>${escapeHtml(summary.checked)}</strong>
-      <span>Detected</span><strong>${escapeHtml(summary.detectedCount)}</strong>
-    </div>
-    <div class="check-grid">
-      ${summary.results.map((extension) => `
-        <span class="${extension.detected ? "is-good" : "is-missing"}">
-          ${escapeHtml(extension.name)}
-          <strong>${extension.detected ? "found" : "not found"}</strong>
-        </span>
-      `).join("")}
-    </div>
-  `;
+  el.innerHTML = extensionProbeSummaryHtml(summary);
 }
 
 function renderVoicePolicySummary(report) {

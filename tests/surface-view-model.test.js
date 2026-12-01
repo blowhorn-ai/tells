@@ -137,4 +137,40 @@ describe("surface view model", () => {
     expect(buildVoicePolicySummary(sampleReport).policy.features).toEqual(["camera", "microphone"]);
     expect(buildExtensionProbeSummary(sampleReport).detected).toEqual([{ name: "Grammarly", detected: true }]);
   });
+
+  it("shows named rows, id-free classes, and the partial-probe note", () => {
+    const summary = buildExtensionProbeSummary({
+      client: {
+        surfaces: {
+          extensions: {
+            enabled: true,
+            checked: 2,
+            detectedCount: 1,
+            browserFamily: "firefox",
+            idProbing: "unsupported",
+            note: "This is a partial probe of known public resources and visible side effects, not a complete inventory.",
+            limitations: ["Firefox extension ids are per-profile UUIDs on moz-extension://, so this page does not probe them."],
+            results: [
+              { name: "Grammarly", detected: true, url: "chrome-extension://kbfnbcaeplbcioakkpcpgfkobkghlhen/src/css/Grammarly-fonts.styles.css", kind: "style" },
+              { name: "LastPass", detected: false, kind: "fetch" }
+            ],
+            idFree: {
+              schemeHits: [{ scheme: "moz-extension", count: 1, class: "firefox extension scheme url" }],
+              contentBlocker: { active: true, class: "a content blocker appears to be active" }
+            }
+          }
+        }
+      }
+    });
+
+    expect(summary.detected.map((item) => item.name)).toEqual(["Grammarly"]);
+    expect(summary.results.map((item) => item.name)).toEqual(["Grammarly", "LastPass"]);
+    expect(summary.idFreeClasses).toEqual([
+      "1 firefox extension scheme url",
+      "a content blocker appears to be active"
+    ]);
+    expect(summary.note).toContain("not a complete inventory");
+    expect(summary.idProbing).toBe("unsupported");
+    expect(summary.limitations[0]).toContain("moz-extension://");
+  });
 });

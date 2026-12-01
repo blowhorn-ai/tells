@@ -1,5 +1,5 @@
 {
-  "catalog_version": "1.0.3",
+  "catalog_version": "1.0.4",
   "checks": [
     {
       "id": "request-profile",
@@ -449,7 +449,7 @@
       "group": "fingerprint",
       "since": "v0.2.0",
       "reads": [
-        "Extension probes against a set of known extensions",
+        "Capped catalog of public Chromium extension resources (Chrome Web Store ids, plus Edge add-on ids where an official listing exists), and on every browser an id-free pass for extension-scheme URLs and a content-blocker bait. Safari and Firefox are not probed by id. Results are display-only and are not scored.",
         "Speech synthesis voices",
         "Media and DRM capability, sensor availability, document policy, DevTools state"
       ],

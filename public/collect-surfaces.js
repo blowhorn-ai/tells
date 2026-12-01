@@ -1,5 +1,6 @@
 import { copyPlain, promiseWithTimeout, safeAsync, sha256 } from "./utils.js";
 import { buildPerformanceMemorySurface } from "./performance-memory.js";
+import { collectExtensions } from "./collect-extensions.js";
 
 const EME_KEY_SYSTEMS = [
   ["Widevine", "com.widevine.alpha"],
@@ -11,24 +12,11 @@ const EME_KEY_SYSTEMS = [
   ["FairPlay", "com.apple.fairplay"]
 ];
 
-const EXTENSION_PROBES = [
-  ["Google Translate", "chrome-extension://aapbdbdomjkkjkaonfhkkikfgjllcleb/popup_css_compiled.css", "style"],
-  ["Grammarly", "chrome-extension://kbfnbcaeplbcioakkpcpgfkobkghlhen/src/css/Grammarly-fonts.styles.css", "style"],
-  ["LanguageTool", "chrome-extension://oldceeleldhonbafppcapldpdifcinji/privacyConfirmationDialog/loginRedirectUri.html", "frame"],
-  ["LastPass", "chrome-extension://hdokiejnpimakedhajhdlcegeplioahd/overlay.html", "frame"],
-  ["React Developer Tools", "chrome-extension://fmkadmapgofadopljbjfkapdkoienihi/icons/128.png", "image"],
-  ["uBlock Origin", "chrome-extension://cjpalhdlnbpafiamejdnhcphjbkeiagm/img/icon_128.png", "image"],
-  ["MetaMask", "chrome-extension://nkbihfbeogaeaoehlefnkodbefgpgknn/images/icon-64.png", "image"],
-  ["Dark Reader", "chrome-extension://eimadpbcbfnmbkopoojfekhnkhdbieeh/ui/assets/images/icon-128.png", "image"],
-  ["1Password", "chrome-extension://aeblfdkhhhdcdjpifhhbdiojplfjncoa/app/app.html", "frame"],
-  ["Bitwarden", "chrome-extension://nngceckbapebfimnlniiiahkandclblb/images/icon128.png", "image"]
-];
-
 export async function collectSurfaceIndicators(state) {
   const [encryptedMedia, speechSynthesis, extensions] = await Promise.all([
     collectEncryptedMediaSupport(),
     collectSpeechSynthesisVoices(),
-    collectExtensionProbing()
+    collectExtensions()
   ]);
 
   return {
@@ -176,56 +164,6 @@ async function collectSpeechSynthesisVoices() {
     voices: mapped.slice(0, 120),
     hash: mapped.length ? await sha256(JSON.stringify(mapped)) : null
   };
-}
-
-async function collectExtensionProbing() {
-  const results = await Promise.all(EXTENSION_PROBES.map(([name, url, kind]) => probeExtensionResource({ name, url, kind })));
-  return {
-    enabled: true,
-    checked: results.length,
-    detectedCount: results.filter((result) => result.detected).length,
-    detected: results.filter((result) => result.detected).map(({ name, url, kind }) => ({ name, url, kind })),
-    results
-  };
-}
-
-function probeExtensionResource(probe) {
-  return new Promise((resolve) => {
-    let settled = false;
-    let element = null;
-    const finish = (detected) => {
-      if (settled) return;
-      settled = true;
-      window.clearTimeout(timeout);
-      if (element) element.remove();
-      resolve({ ...probe, detected });
-    };
-    const timeout = window.setTimeout(() => finish(false), 900);
-
-    if (probe.kind === "image") {
-      element = new Image();
-      element.onload = () => finish(true);
-      element.onerror = () => finish(false);
-      element.src = probe.url;
-      return;
-    }
-
-    if (probe.kind === "style") {
-      element = document.createElement("link");
-      element.rel = "preload";
-      element.as = "style";
-      element.onload = () => finish(true);
-      element.onerror = () => finish(false);
-      element.href = probe.url;
-      document.head.appendChild(element);
-      return;
-    }
-
-    // An iframe fires load even for a blocked chrome-extension:// page, so only a
-    // successful fetch of a web-accessible resource counts as found.
-    fetch(probe.url, { signal: AbortSignal.timeout(900) })
-      .then((response) => finish(response.ok), () => finish(false));
-  });
 }
 
 async function waitForVoices() {

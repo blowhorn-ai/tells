@@ -1,3 +1,4 @@
+import { PARTIAL_PROBE_NOTE } from "./collect-extensions.js";
 import { bool, formatBytes, formatMs } from "./utils.js";
 
 export function buildSurfaceSummary(report) {
@@ -141,13 +142,33 @@ export function buildVoicePolicySummary(report) {
 export function buildExtensionProbeSummary(report) {
   const extensions = report?.client?.surfaces?.extensions || {};
   const results = Array.isArray(extensions.results) ? extensions.results : [];
+  const idFree = extensions.idFree || {};
+  const limitations = Array.isArray(extensions.limitations) ? extensions.limitations : [];
   return {
     enabled: extensions.enabled === true,
-    checked: extensions.checked || results.length,
-    detectedCount: extensions.detectedCount || results.filter((item) => item.detected).length,
+    checked: extensions.checked ?? results.length,
+    detectedCount: extensions.detectedCount ?? results.filter((item) => item.detected).length,
     results,
-    detected: results.filter((item) => item.detected)
+    detected: results.filter((item) => item.detected),
+    browserFamily: extensions.browserFamily || null,
+    idProbing: extensions.idProbing || null,
+    limitations,
+    idFreeClasses: idFreeLabels(idFree),
+    budgetSkipped: extensions.budgetSkipped || 0,
+    note: extensions.note || PARTIAL_PROBE_NOTE
   };
+}
+
+function idFreeLabels(idFree) {
+  const labels = [];
+  for (const hit of Array.isArray(idFree.schemeHits) ? idFree.schemeHits : []) {
+    if (!hit?.count) continue;
+    labels.push(`${hit.count} ${hit.class || "extension scheme url"}`);
+  }
+  if (idFree.contentBlocker?.active && idFree.contentBlocker.class) {
+    labels.push(idFree.contentBlocker.class);
+  }
+  return labels;
 }
 
 function formatDevtools(devtools) {

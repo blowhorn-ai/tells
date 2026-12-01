@@ -266,6 +266,8 @@ describe("verdict card fields", () => {
     expect(row.result).toMatch(/^webdriver: false/);
     const extensions = { ...goodClient, surfaces: { extensions: { enabled: true, detectedCount: 1, checked: 10 } } };
     expect(byName(buildCheckRows(report({ client: extensions })))["Fingerprint surfaces"]).toMatchObject({ status: "pass", summary: "1 of 10 extensions visible" });
+    const safari = { ...goodClient, surfaces: { extensions: { enabled: true, detectedCount: 0, checked: 0, idProbing: "unsupported" } } };
+    expect(byName(buildCheckRows(report({ client: safari })))["Fingerprint surfaces"].summary).toBe("Extension ids are not probed in this browser");
   });
 
   it("summarises a flagged check in plain words and keeps the server message as the finding", () => {

@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Fixture with the listed path",
+  "web_accessible_resources": [
+    {
+      "resources": ["icons/128.png"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

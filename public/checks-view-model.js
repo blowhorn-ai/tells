@@ -148,7 +148,7 @@ export const CHECKS = [
   {
     name: "Fingerprint surfaces",
     group: "fingerprint",
-    pass: ({ client }) => client?.surfaces?.extensions?.enabled ? `${client.surfaces.extensions.detectedCount || 0} of ${client.surfaces.extensions.checked || 0} extensions visible` : "Extension probe did not run",
+    pass: ({ client }) => extensionSurfaceSummary(client?.surfaces?.extensions),
     slug: "fingerprint-surfaces",
     reasons: [],
     available: ({ client }) => Boolean(client?.surfaces),
@@ -156,7 +156,7 @@ export const CHECKS = [
       const surfaces = client.surfaces;
       const extensions = surfaces.extensions;
       return join([
-        extensions?.enabled ? `${extensions.detectedCount || 0} of ${extensions.checked || 0} extensions found` : null,
+        extensions?.enabled ? extensionSurfaceSummary(extensions) : null,
         surfaces.speechSynthesis?.supported ? plural(surfaces.speechSynthesis.count || 0, "voice") : null,
         surfaces.devtools ? `DevTools ${surfaces.devtools.isOpen ? "open" : "closed"}` : null
       ]);
@@ -300,6 +300,13 @@ export function buildCheckRows(report) {
 }
 
 // A check that could not run: result is the short raw reason (details only), summary the plain sentence.
+function extensionSurfaceSummary(extensions) {
+  if (!extensions?.enabled) return "Extension probe did not run";
+  if (extensions.idProbing === "unsupported") return "Extension ids are not probed in this browser";
+  if (extensions.idProbing === "refused") return "Extension id probes were not run";
+  return `${extensions.detectedCount || 0} of ${extensions.checked || 0} extensions visible`;
+}
+
 function na(result, summary) {
   return { result, summary };
 }
