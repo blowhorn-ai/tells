@@ -3,6 +3,7 @@ import { escapeHtml } from "/utils.js";
 const $ = (selector) => document.querySelector(selector);
 const NOTE = "This is a sample of visitors, not the whole web.";
 const CARD_VARIANTS = ["card-dispatch", "card-stamp", "card-plain", "card-field", "card-paper"];
+const TABLE_TOGGLE_CARDS = new Set(["reasons", "verdicts", "pairs", "datacenter", "browsers", "countries"]);
 const params = new URLSearchParams(location.search);
 let windowDays = [7, 30, 90].includes(Number(params.get("window"))) ? Number(params.get("window")) : 30;
 let focusReason = null;
@@ -77,7 +78,7 @@ function cardHtml(card, index, cards) {
       <button class="button-secondary" type="button" data-copy="${card.id}">Copy quote</button>
       <a class="button-secondary" href="/insights/card/${card.id}.svg?window=${windowDays}" target="_blank" rel="noopener">Image</a>
       <a class="button-secondary" href="${escapeHtml(permalink)}" data-permalink="${card.id}">Link</a>
-      <button class="button-secondary" type="button" data-plain="${card.id}" aria-pressed="false">View as table</button>
+      ${TABLE_TOGGLE_CARDS.has(card.id) ? `<button class="button-secondary" type="button" data-plain="${card.id}" aria-pressed="false">View as table</button>` : ""}
       <span class="status" role="status" data-status="${card.id}"></span>
     </p>
   </article>`;
