@@ -350,6 +350,7 @@ describe("verdict card fields", () => {
       proxyHeaders: { via: "1.1 proxy" },
       datacenterHeuristic: { isLikelyDatacenter: true },
       ipIntel: { normalized: { isTor: true, isProxy: true, isVpn: true, isDatacenter: true, isAbuser: true, isCrawler: true, fraudScore: 90 } },
+      ipBlacklist: { enabled: true, checked: true, listed: true, hits: ["SpamCop"], lists: [], reason: null },
       cloudflareBotManagement: { available: true, score: 10, verifiedBot: false },
       cf: { clientTcpRtt: 10 }
     }, {
@@ -371,7 +372,7 @@ describe("verdict card fields", () => {
         input: { untrusted: 1, trustedWhileHidden: 1 }
       },
       consistency: Object.fromEntries([
-        "uaPlatformMismatch", "workerPlatformMismatch", "iframePlatformMismatch", "timezoneMismatch", "screenViewportImpossible",
+        "uaPlatformMismatch", "workerPlatformMismatch", "iframePlatformMismatch", "timezoneMismatch", "localeCountryMismatch", "screenViewportImpossible",
         "userAgentMismatch", "acceptLanguageMismatch", "clientHintPlatformMismatch", "clientHintMobileMismatch",
         "clientHintHighEntropyMismatch", "userAgentDataHighEntropyMismatch", "mobileTouchMismatch"
       ].map((key) => [key, flagged])),

@@ -19,7 +19,8 @@ export const MANIFEST_PATH = `${CAPTURES_DIR}/manifest.json`;
 // Headers a browser sends on its own. The rest carry the client IP and location or describe this request.
 const KEPT_HEADER = /^(user-agent|accept|accept-language|accept-encoding|dnt|sec-gpc|priority|cache-control|pragma|upgrade-insecure-requests|sec-ch-[a-z0-9-]+|sec-fetch-[a-z0-9-]+)$/;
 
-// Added by the Worker, which derives them again. timezoneMismatch needs the IP, which a fixture lacks.
+// Added by the Worker, which derives them again. timezoneMismatch and localeCountryMismatch
+// need the IP, which a fixture lacks.
 const SERVER_CONSISTENCY_KEYS = [
   "userAgentMismatch",
   "acceptLanguageMismatch",
@@ -28,7 +29,8 @@ const SERVER_CONSISTENCY_KEYS = [
   "clientHintHighEntropyMismatch",
   "userAgentDataHighEntropyMismatch",
   "mobileTouchMismatch",
-  "timezoneMismatch"
+  "timezoneMismatch",
+  "localeCountryMismatch"
 ];
 
 // WebRTC keeps only whether it ran. Candidates and addresses identify the visitor.

@@ -10,7 +10,9 @@ import { HEADER_REASON_IDS } from "./server-signals.js";
 import { sameTimezone } from "./timezone.js";
 import {
   collectClientHintHighEntropyMismatches,
+  collectLocaleRegions,
   collectUserAgentDataHighEntropyMismatches,
+  ipCountryCode,
   languageListsOverlap,
   normalizeBrowserLanguages,
   normalizePlatformLabel,
@@ -37,6 +39,7 @@ export const REASON_IDS = Object.freeze([
   "ip_vpn",
   "ip_datacenter",
   "ip_abuser",
+  "ip_blacklisted",
   "ip_crawler",
   "ipqs_high_fraud_score",
   "managed_bot_score_low",
@@ -60,6 +63,7 @@ export const REASON_IDS = Object.freeze([
   "worker_platform_mismatch",
   "iframe_platform_mismatch",
   "timezone_mismatch",
+  "locale_country_mismatch",
   "screen_viewport_impossible",
   "request_client_ua_mismatch",
   "accept_language_mismatch",
@@ -169,6 +173,24 @@ export function enrichClientConsistency(client, server) {
     consistency.timezoneMismatch = { browserTimezone, ipTimezone };
   }
 
+  // Language region against IP country. Server-derived, so a client-sent value is replaced.
+  // The check is skipped when the IP country is unknown or no language tag names a country,
+  // and any one matching region passes: a multilingual setup that includes the IP country
+  // agrees, whatever else it also lists. Travel and expats mismatch legitimately, which is
+  // why the reason scores low (see scoreReport).
+  delete consistency.localeCountryMismatch;
+  const ipCountry = ipCountryCode(server);
+  const localeTag = typeof client.browser?.locale === "string" ? client.browser.locale : client.browser?.locale?.locale;
+  const localeRegions = collectLocaleRegions([
+    ...browserLanguages,
+    ...requestLanguages,
+    client.browser?.language,
+    localeTag
+  ]);
+  if (ipCountry && localeRegions.length && !localeRegions.includes(ipCountry)) {
+    consistency.localeCountryMismatch = { ipCountry, localeRegions, browserLanguages, requestLanguages };
+  }
+
   const serverIp = server?.ip || null;
   const webrtc = client.network?.webrtc;
   if (serverIp && webrtc?.publicIps?.length) {
@@ -205,7 +227,7 @@ export const DECISIVE_REASON_IDS = new Set([
 export const CATEGORY_CAPS = Object.freeze({
   network: {
     cap: 45,
-    ids: ["datacenter_asn_heuristic", "ip_tor", "ip_proxy", "ip_vpn", "ip_datacenter", "ip_abuser", "ip_crawler", "ipqs_high_fraud_score", "managed_bot_score_low", "managed_bot_score_borderline", "cloudflare_verified_bot"]
+    ids: ["datacenter_asn_heuristic", "ip_tor", "ip_proxy", "ip_vpn", "ip_datacenter", "ip_abuser", "ip_blacklisted", "ip_crawler", "ipqs_high_fraud_score", "managed_bot_score_low", "managed_bot_score_borderline", "cloudflare_verified_bot"]
   },
   platform: {
     cap: 40,
@@ -291,6 +313,15 @@ export function scoreReport(
     }
   }
 
+  // A spam-list hit is mail-abuse evidence about the address, not proof about this browser:
+  // shared and reassigned addresses carry other people's listings. Low weight until the
+  // hit rate on ordinary traffic is known. An unchecked lookup scores nothing.
+  const ipBlacklist = server.ipBlacklist;
+  if (ipBlacklist?.listed) {
+    const hits = Array.isArray(ipBlacklist.hits) ? ipBlacklist.hits : [];
+    penalize(8, "ip_blacklisted", "low", `IP address is listed on a spam blacklist (${hits.join(", ") || "spam list"}).`, { hits });
+  }
+
   const cfBot = server.cloudflareBotManagement;
   if (cfBot?.available) {
     if (typeof cfBot.score === "number" && cfBot.score < 30 && !cfBot.verifiedBot) {
@@ -327,6 +358,9 @@ export function scoreReport(
   }
   if (consistency.timezoneMismatch) {
     penalize(14, "timezone_mismatch", "medium", "Browser timezone differs from IP geolocation timezone.", consistency.timezoneMismatch);
+  }
+  if (consistency.localeCountryMismatch) {
+    penalize(5, "locale_country_mismatch", "low", "Browser language region does not match the IP country.", consistency.localeCountryMismatch);
   }
   if (consistency.screenViewportImpossible) {
     penalize(12, "screen_viewport_impossible", "medium", "Viewport dimensions exceed screen dimensions.", consistency.screenViewportImpossible);
@@ -645,7 +679,7 @@ export function detectionMatrix(server, client) {
   ];
 
   if (server?.ipIntel?.enabled) {
-    rows.push({ name: "VPN / proxy / Tor intelligence", status: "checked", notes: "External reputation and privacy-network signals." });
+    rows.push({ name: "VPN / proxy / Tor intelligence", status: "checked", notes: "External reputation and privacy-network signals, including spam-list hits." });
   }
 
   if (cfBot?.available) {

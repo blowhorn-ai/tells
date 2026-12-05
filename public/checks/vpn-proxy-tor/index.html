@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="What the VPN / proxy / Tor intelligence check reads, how Pass, Warning, Fail and Not available are decided, and the points it can subtract. Catalog 1.0.6.">
+  <meta name="description" content="What the VPN / proxy / Tor intelligence check reads, how Pass, Warning, Fail and Not available are decided, and the points it can subtract. Catalog 1.0.7.">
   <meta name="theme-color" content="#1E2117" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <title>VPN / proxy / Tor intelligence check | Blowhorn Tells</title>
@@ -45,22 +45,23 @@
   <main id="main" class="wrap doc-page">
     <p class="eyebrow"><a href="/checks/">Check guide</a> · Fingerprint consistency</p>
     <h1>VPN / proxy / Tor intelligence</h1>
-    <p class="lede">Group: fingerprint. Since v0.2.0. Catalog 1.0.6.</p>
+    <p class="lede">Group: fingerprint. Since v0.2.0. Catalog 1.0.7.</p>
     <section class="panel card card-field">
       <h2>What Tells reads</h2>
       <ul>
           <li>The provider's flags for the connecting IP: VPN, proxy, Tor, datacenter, crawler, abuser</li>
           <li>The provider's fraud score, when present</li>
+          <li>Spam-list hits for the connecting IPv4 address, from SpamCop (bl.spamcop.net) and PSBL (psbl.surriel.com), queried over DNS-over-HTTPS. Both lists name an address for spam it sent, and listings expire; lists that name an address for being residential or dynamic are not queried, so a clean residential connection is not flagged for its network type. IPv6, private and reserved addresses are not queried</li>
       </ul>
     </section>
 
     <section class="panel card card-stamp">
       <h2>How the result is decided</h2>
       <ul>
-          <li><strong>Pass:</strong> No flags raised.</li>
-          <li><strong>Warning:</strong> The address is hosting space or carries an abuse flag: suspicious company, not proof.</li>
+          <li><strong>Pass:</strong> No flags raised and no spam-list hit.</li>
+          <li><strong>Warning:</strong> The address is hosting space, carries an abuse flag, or is on a spam list: suspicious company, not proof. A spam-list hit is mail-abuse evidence about the address, and shared or reassigned addresses carry other people's listings, so it scores low.</li>
           <li><strong>Fail:</strong> The address is flagged as Tor, a proxy, a VPN or crawler traffic, or carries a high fraud score. These are the heaviest network penalties in the verdict.</li>
-          <li><strong>Not available:</strong> The lookup was off or failed for this run.</li>
+          <li><strong>Not available:</strong> The lookup was off or failed for this run. A spam-list lookup that could not run (lookup off, a non-IPv4 or private address, or every list query failed) is reported as not checked and scores nothing.</li>
       </ul>
     </section>
 
@@ -73,6 +74,7 @@
           <li><code>ip_datacenter</code>: medium, 18 points. since v0.2.0</li>
           <li><code>ip_crawler</code>: high, 35 points. since v0.2.0</li>
           <li><code>ip_abuser</code>: medium, 15 points. since v0.2.0</li>
+          <li><code>ip_blacklisted</code>: low, 8 points. since master. Added by the locale and IP agreement work (#103). Separate from ip_abuser: a spam-list hit means SpamCop or PSBL listed the address as a spam source. 8 points, low, until the hit rate on ordinary traffic is known. A lookup that could not run scores nothing.</li>
           <li><code>ipqs_high_fraud_score</code>: high, 20 points. since v0.2.0</li>
       </ul>
     </section>

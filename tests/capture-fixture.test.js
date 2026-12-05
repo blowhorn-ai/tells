@@ -188,13 +188,14 @@ describe("capture fixture redaction", () => {
         consistency: {
           uaPlatformMismatch: { ua: "macOS", platform: "Windows" },
           timezoneMismatch: { browserTimezone: "Europe/London", ipTimezone: "Asia/Kolkata" },
+          localeCountryMismatch: { ipCountry: "IN", localeRegions: ["GB"] },
           acceptLanguageMismatch: { requestLanguages: ["en"], browserLanguages: ["fr"] }
         }
       }
     });
 
     expect(fixture.client.consistency).toEqual({ uaPlatformMismatch: { ua: "macOS", platform: "Windows" } });
-    expect(redaction.removedFields).toEqual(["client.consistency.acceptLanguageMismatch", "client.consistency.timezoneMismatch"]);
+    expect(redaction.removedFields).toEqual(["client.consistency.acceptLanguageMismatch", "client.consistency.timezoneMismatch", "client.consistency.localeCountryMismatch"]);
   });
 
   it("removes nothing from a fixture it already redacted", async () => {

@@ -1,4 +1,5 @@
 import { clientIpOptions, getClientIp } from "./client-ip.js";
+import { lookupIpBlacklist } from "./ip-blacklist.js";
 import { lookupIpIntel } from "./ip-intelligence.js";
 import { isJsonSafeValue } from "./json-safe.js";
 import { collectProxyHeaders } from "./proxy-headers.js";
@@ -59,7 +60,13 @@ export async function collectServer(request, env) {
   const provider = String(env.IP_INTEL_PROVIDER || "ipapi").toLowerCase();
 
   const datacenterHeuristic = inferDatacenterFromOrg(basics.cf.asOrganization || "");
-  const ipIntel = await lookupIpIntel(ip, ua, env, provider);
+  // The spam-list lookup runs with the other external IP reputation lookups, so
+  // IP_INTEL_PROVIDER=none turns it off too. IP_BLACKLIST_PROVIDER=none turns off only it.
+  const blacklistEnabled = provider !== "none" && String(env.IP_BLACKLIST_PROVIDER || "").toLowerCase() !== "none";
+  const [ipIntel, ipBlacklist] = await Promise.all([
+    lookupIpIntel(ip, ua, env, provider),
+    lookupIpBlacklist(ip, { enabled: blacklistEnabled })
+  ]);
   const headerSignals = analyzeHeaders(basics.headers, basics.userAgent);
 
   return {
@@ -67,6 +74,7 @@ export async function collectServer(request, env) {
     datacenterHeuristic,
     headerSignals,
     ipIntel,
+    ipBlacklist,
     cloudflareBotManagement: normalizeCloudflareBotManagement(basics.cf.botManagement)
   };
 }

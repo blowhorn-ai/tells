@@ -66,6 +66,7 @@ async function collectUaData(userAgentData) {
 
 function collectLocaleData() {
   return {
+    locale: safe(() => Intl.DateTimeFormat().resolvedOptions().locale),
     numberSample: safe(() => new Intl.NumberFormat().format(1234567.89)),
     dateSample: safe(() => new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeStyle: "long" }).format(new Date("2026-05-12T12:34:56Z"))),
     calendar: safe(() => Intl.DateTimeFormat().resolvedOptions().calendar),

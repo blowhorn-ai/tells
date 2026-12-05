@@ -43,6 +43,7 @@ export function buildNetworkIdentitySummary(report) {
     "Provider / ASN": formatProvider(server, raw, normalized),
     "Network type": formatList([normalized.companyType, normalized.asnType].filter(Boolean)),
     "Privacy flags": `proxy=${bool(normalized.isProxy)} vpn=${bool(normalized.isVpn)} tor=${bool(normalized.isTor)} dc=${bool(normalized.isDatacenter)} crawler=${bool(normalized.isCrawler)}`,
+    "Spam lists": formatSpamLists(server.ipBlacklist),
     "Datacenter heuristic": server.datacenterHeuristic?.isLikelyDatacenter === true ? `matched ${server.datacenterHeuristic.matchedPattern || "pattern"}` : "not matched",
     "Cloudflare edge": formatList([cf.colo, cf.httpProtocol, cf.tlsVersion].filter(Boolean), "n/a"),
     "Edge latency": formatEdgeLatency(report),
@@ -183,6 +184,12 @@ function findBehaviorVerdictSample(report) {
   if (!Array.isArray(reasons)) return null;
   const reason = reasons.find((item) => item.id === "behavior_score_low" || item.id === "behavior_score_borderline" || item.id === "behavior_no_input");
   return reason?.data && typeof reason.data === "object" ? reason.data : null;
+}
+
+function formatSpamLists(ipBlacklist) {
+  if (!ipBlacklist?.enabled) return "lookup off";
+  if (ipBlacklist.listed) return `listed: ${(ipBlacklist.hits || []).join(", ")}`;
+  return ipBlacklist.checked ? "not listed" : "not checked";
 }
 
 function formatLocation(cf, location, normalized) {

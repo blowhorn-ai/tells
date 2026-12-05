@@ -20,7 +20,7 @@ export const CHECKS = [
     group: "fingerprint",
     pass: "Headers and client hints agree",
     slug: "request-profile",
-    reasons: ["server_missing_ua", "missing_user_agent", "automation_user_agent", "library_user_agent", "missing_accept", "missing_accept_language", "missing_client_hints", "body_without_content_type", "request_client_ua_mismatch", "accept_language_mismatch", "client_hint_platform_mismatch", "client_hint_mobile_mismatch", "client_hint_high_entropy_mismatch", "ua_data_high_entropy_mismatch", "ua_platform_mismatch", "timezone_mismatch"],
+    reasons: ["server_missing_ua", "missing_user_agent", "automation_user_agent", "library_user_agent", "missing_accept", "missing_accept_language", "missing_client_hints", "body_without_content_type", "request_client_ua_mismatch", "accept_language_mismatch", "client_hint_platform_mismatch", "client_hint_mobile_mismatch", "client_hint_high_entropy_mismatch", "ua_data_high_entropy_mismatch", "ua_platform_mismatch", "timezone_mismatch", "locale_country_mismatch"],
     observe: ({ server }) => join([
       describeUserAgent(server.userAgent),
       server.cf?.httpProtocol,
@@ -59,9 +59,9 @@ export const CHECKS = [
   {
     name: "VPN / proxy / Tor intelligence",
     group: "fingerprint",
-    pass: "No VPN, proxy or Tor flags",
+    pass: "No VPN, proxy, Tor or spam-list flags",
     slug: "vpn-proxy-tor",
-    reasons: ["ip_vpn", "ip_proxy", "ip_tor", "ip_datacenter", "ip_crawler", "ip_abuser", "ipqs_high_fraud_score"],
+    reasons: ["ip_vpn", "ip_proxy", "ip_tor", "ip_datacenter", "ip_crawler", "ip_abuser", "ip_blacklisted", "ipqs_high_fraud_score"],
     available: ({ server }) => server.ipIntel?.enabled === true && !server.ipIntel?.error,
     unavailable: ({ server }) => server.ipIntel?.error ? na("lookup failed", "IP reputation lookup failed") : na("lookup off", "IP reputation lookup is off"),
     observe: ({ server }) => {
@@ -69,7 +69,14 @@ export const CHECKS = [
       const raised = [["VPN", flags.isVpn], ["proxy", flags.isProxy], ["Tor", flags.isTor], ["hosting", flags.isDatacenter], ["crawler", flags.isCrawler], ["abuser", flags.isAbuser]]
         .filter(([, on]) => on === true)
         .map(([label]) => label);
-      return raised.length ? `flagged: ${raised.join(", ")}` : "no VPN, proxy, Tor or hosting flags";
+      const blacklist = server.ipBlacklist;
+      const spamList = blacklist?.listed
+        ? `spam-listed: ${(blacklist.hits || []).join(", ")}`
+        : blacklist?.checked ? "no spam-list hit" : null;
+      return join([
+        raised.length ? `flagged: ${raised.join(", ")}` : "no VPN, proxy, Tor or hosting flags",
+        spamList
+      ]);
     }
   },
   {
@@ -391,6 +398,7 @@ export const REASON_PLAIN = {
   ip_vpn: "VPN address",
   ip_datacenter: "Hosting or datacenter address",
   ip_abuser: "Address flagged for abuse",
+  ip_blacklisted: "Address is on a spam blacklist",
   ip_crawler: "Crawler address",
   ipqs_high_fraud_score: "High fraud score for this address",
   managed_bot_score_low: "Bot score is low",
@@ -404,6 +412,7 @@ export const REASON_PLAIN = {
   worker_platform_mismatch: "Worker reports a different platform",
   iframe_platform_mismatch: "Frame reports a different platform",
   timezone_mismatch: "Timezone does not match the IP location",
+  locale_country_mismatch: "Language region does not match the IP country",
   screen_viewport_impossible: "Window is larger than the screen",
   request_client_ua_mismatch: "Request and browser user agents differ",
   accept_language_mismatch: "Language headers differ from the browser",

@@ -81,6 +81,7 @@
                   "ip_vpn",
                   "ip_datacenter",
                   "ip_abuser",
+                  "ip_blacklisted",
                   "ip_crawler",
                   "ipqs_high_fraud_score",
                   "managed_bot_score_low",
@@ -104,6 +105,7 @@
                   "worker_platform_mismatch",
                   "iframe_platform_mismatch",
                   "timezone_mismatch",
+                  "locale_country_mismatch",
                   "screen_viewport_impossible",
                   "request_client_ua_mismatch",
                   "accept_language_mismatch",
@@ -173,6 +175,7 @@
         "datacenterHeuristic",
         "headerSignals",
         "ipIntel",
+        "ipBlacklist",
         "cloudflareBotManagement"
       ],
       "properties": {
@@ -307,6 +310,33 @@
             { "$ref": "#/$defs/ipinfoIntel" },
             { "$ref": "#/$defs/ipqsIntel" }
           ]
+        },
+        "ipBlacklist": {
+          "description": "Spam-list (DNSBL) lookup for the request IP. checked is false when the lookup was off, the address is not a public IPv4 address, or every list query failed; an unchecked lookup is neither a hit nor a pass. hits names the lists that listed the address.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "checked", "listed", "hits", "lists", "reason"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "checked": { "type": "boolean" },
+            "listed": { "type": "boolean" },
+            "hits": { "type": "array", "items": { "type": "string" } },
+            "lists": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "host", "status"],
+                "properties": {
+                  "name": { "type": "string" },
+                  "host": { "type": "string" },
+                  "status": { "enum": ["listed", "not_listed", "unchecked"] },
+                  "returnCodes": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            },
+            "reason": { "type": ["string", "null"] }
+          }
         },
         "cloudflareBotManagement": { "$ref": "https://tells.blowhorn.ai/schemas/v1/cloudflare-bot-management.schema.json" }
       }
