@@ -5,6 +5,7 @@ import { runChecks } from "./report.js";
 import {
   BEHAVIOR_CHECKPOINTS_MS,
   setupEventCapture,
+  setupGeometryProbe,
   setupPerformanceProbe,
   setupRafProbe,
   setupSensorProbe
@@ -20,6 +21,7 @@ function boot() {
   setupRafProbe(state);
   setupPerformanceProbe(state, renderPerformanceMemorySurface);
   setupSensorProbe(state);
+  setupGeometryProbe(state);
   setupChallenge(state, renderRuntime, runChecks);
   setupButtons(state, runChecks, setStatus);
   setupCollectionToggle();

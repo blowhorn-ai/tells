@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="What the Remote-control tells check reads, how Pass, Warning, Fail and Not available are decided, and the points it can subtract. Catalog 1.0.6.">
+  <meta name="description" content="What the Remote-control tells check reads, how Pass, Warning, Fail and Not available are decided, and the points it can subtract. Catalog 1.0.7.">
   <meta name="theme-color" content="#1E2117" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <title>Remote-control tells check | Blowhorn Tells</title>
@@ -45,7 +45,7 @@
   <main id="main" class="wrap doc-page">
     <p class="eyebrow"><a href="/checks/">Check guide</a> · Automation flags</p>
     <h1>Remote-control tells</h1>
-    <p class="lede">Group: automation. Since master. Catalog 1.0.6.</p>
+    <p class="lede">Group: automation. Since master. Catalog 1.0.7.</p>
     <section class="panel card card-field">
       <h2>What Tells reads</h2>
       <ul>
@@ -56,6 +56,7 @@
           <li>Whether Function.prototype.toString and the navigator.webdriver, languages, and plugins getters agree across the page, a same-origin iframe, a Web Worker, and a Service Worker</li>
           <li>Input event trust: scripted events anywhere on the page, the interaction test's typing and clicks included, and events while the document is hidden or unfocused</li>
           <li>Impossible window geometry (a zero outer size)</li>
+          <li>Window geometry when the page loads and on every resize: how much shorter the page is than the window, to spot a Chrome infobar such as the unsupported command-line flag bar</li>
       </ul>
     </section>
 
@@ -63,7 +64,7 @@
       <h2>How the result is decided</h2>
       <ul>
           <li><strong>Pass:</strong> No machinery found and no patch seams showing.</li>
-          <li><strong>Warning:</strong> The CDP probe tripped, everyday functions were replaced by script, Function.prototype.toString or a navigator getter disagrees across contexts, or trusted input arrived while the page lacked focus.</li>
+          <li><strong>Warning:</strong> The CDP probe tripped, everyday functions were replaced by script, Function.prototype.toString or a navigator getter disagrees across contexts, or trusted input arrived while the page lacked focus, or the page is one Chrome infobar shorter than the window.</li>
           <li><strong>Fail:</strong> Driver globals or document keys found, scripted input, input into a hidden page, a zero-size window, or evidence the webdriver flag was hidden by patching. These are the most specific findings in the whole report.</li>
           <li><strong>Not available:</strong> Remote-control readings were not collected in this run.</li>
       </ul>
@@ -83,6 +84,26 @@
           <li><code>input_while_hidden</code>: high, 25 points. since v0.2.0</li>
           <li><code>input_without_focus</code>: medium, 12 points. since v0.2.0</li>
           <li><code>zero_size_window</code>: high, 25 points. since v0.2.0</li>
+          <li><code>infobar_band</code>: low, 0 points. since master. Info for now: 0 points and low, so the row warns without costing points while the false-alarm rate is unknown. Judged on Google Chrome and Chromium for macOS, on the reading taken when the page loads, and only when the outer and inner widths are equal (no page zoom, side panel or side DevTools). It matches a gap of 143 or 177 px between the window and the page: one 56 px infobar over the 87 px tab strip and toolbar, or over the 121 px toolbar with the bookmarks bar, as measured on Chrome 158. Chrome's own prompts, such as the default browser bar, are infobars too, which is why it stays info.</li>
+          <li><code>infobar_appeared</code>: low, 0 points. since master. Info for now: 0 points and low. Judged on Google Chrome and Chromium on any desktop platform. It matches a resize where the page lost 56 px of height while the window size, the page width and the zoom stayed the same. A bar that goes away is kept in the data but not scored, because people close Chrome's prompts. It is meant for the debugger bar that opens when an extension calls chrome.debugger.attach. An attach on Chrome 158 for macOS showed no bar in testing, so that case is not confirmed on current Chrome.</li>
+      </ul>
+    </section>
+
+    <section class="panel card card-plain">
+      <h2>Chrome launch flags</h2>
+      <p>A page cannot read Chrome's command line. Some flags still show through a side effect.</p>
+      <ul>
+          <li><code>--enable-automation</code>: Direct. Sets navigator.webdriver, scored as navigator_webdriver on Browser data, a decisive fail. Chrome also shows its &quot;controlled by automated test software&quot; bar, which reads as infobar_band.</li>
+          <li><code>--headless</code>: Indirect. The old headless mode puts HeadlessChrome in the User-Agent, scored as client_headless_user_agent on Browser data, a decisive fail. There is no window, so there is no infobar to measure.</li>
+          <li><code>--headless=new</code>: Indirect. The new headless mode often sends a normal Chrome User-Agent, so the HeadlessChrome marker can miss. Other headless surfaces such as window.chrome are tracked in #96. There is no window, so there is no infobar.</li>
+          <li><code>--remote-debugging-port</code>: Indirect. cdp_serialization_signal trips only while a DevTools client serializes console arguments, and Chrome 137 and later never fire its getter. A port or a pipe with no client shows no bar.</li>
+          <li><code>--remote-debugging-pipe</code>: Indirect. The same as --remote-debugging-port: only the CDP probe can see a client that serializes console arguments.</li>
+          <li><code>--disable-blink-features=AutomationControlled</code>: Indirect. Hides navigator.webdriver without a script patch, so webdriver_getter_patched and webdriver_own_property stay quiet. Chrome shows its unsupported command-line flag bar, which reads as infobar_band.</li>
+          <li><code>--no-sandbox</code>: Indirect. Chrome shows its unsupported command-line flag bar, which reads as infobar_band. Measured on Chrome 158 for macOS.</li>
+          <li><code>--silent-debugger-extension-api</code>: Not detectable. Shows no bar on Chrome 158 for macOS, and it hides the debugger bar, so infobar_appeared cannot see an attach.</li>
+          <li><code>--disable-infobars</code>: Not detectable. Deprecated. Chrome 158 shows no bar for it, and nothing a page can read changes.</li>
+          <li><code>--load-extension</code>: Not detectable. Google Chrome 137 and later ignore it, and Chrome 158 loaded nothing from it in testing. Extension probes name only known extensions, so a generic helper extension is never a fail.</li>
+          <li><code>--user-data-dir</code>: Not detectable. Nothing a page can read. Every measurement here ran with its own profile and showed no bar.</li>
       </ul>
     </section>
 

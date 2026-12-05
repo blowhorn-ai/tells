@@ -443,6 +443,20 @@ describe("verdict card fields", () => {
         recentEvents: [{ type: "keydown", t: 50 }]
       }
     });
+    // A Mac Chrome page one infobar short at load, then a bar that opens during the visit.
+    score({ userAgent: "x" }, {
+      browser: { userAgent: "Mozilla/5.0 Chrome/158.0", userAgentData: { brands: [{ brand: "Google Chrome", version: "158" }], platform: "macOS", mobile: false } },
+      surfaces: {
+        windowGeometry: {
+          samples: [
+            { t: 0, outerWidth: 1470, outerHeight: 838, innerWidth: 1470, innerHeight: 695, devicePixelRatio: 2 },
+            { t: 800, outerWidth: 1470, outerHeight: 838, innerWidth: 1470, innerHeight: 751, devicePixelRatio: 2 },
+            { t: 1600, outerWidth: 1470, outerHeight: 838, innerWidth: 1470, innerHeight: 695, devicePixelRatio: 2 }
+          ],
+          dropped: 0
+        }
+      }
+    });
     // Every interaction check the Worker derives is scored under its own id when it fails.
     const { events, task } = scriptedElementClick();
     const derived = deriveInteraction(buildInteractionReport(events, task));

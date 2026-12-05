@@ -3,6 +3,7 @@ import { prototypeLieMismatches } from "../public/collect-tells.js";
 import { classifyStability } from "../public/fingerprint-stability.js";
 import { validateFingerprintStability } from "../public/generated/validate-fingerprint-stability.js";
 import { validateInteractionReport } from "../public/generated/validate-interaction-report.js";
+import { classifyInfobarBand } from "../public/infobar-band.js";
 import { evaluateInteractionChecks, INTERACTION_CHECK_IDS } from "../public/interaction-checks.js";
 import { doNotTrackState, thirdPartyCookieStatus } from "../public/tracker-blocking.js";
 import { getSuspiciousProxyHeaders } from "./proxy-headers.js";
@@ -56,6 +57,8 @@ export const REASON_IDS = Object.freeze([
   "input_without_focus",
   "notification_permission_contradiction",
   "zero_size_window",
+  "infobar_band",
+  "infobar_appeared",
   "ua_platform_mismatch",
   "worker_platform_mismatch",
   "iframe_platform_mismatch",
@@ -608,6 +611,26 @@ export function scoreRemoteControlTells(client, { isMobileBrowser = false } = {}
       innerWidth: screen.innerWidth,
       innerHeight: screen.innerHeight
     });
+  }
+  if (!isMobileBrowser) scoreInfobarBand(client, penalize);
+}
+
+// Both reasons are info for now: 0 points, low, so the row warns while the false-alarm rate is unknown.
+export function scoreInfobarBand(client, penalize) {
+  const browser = client?.browser || {};
+  const uaData = browser.userAgentData || {};
+  const result = classifyInfobarBand({
+    samples: client?.surfaces?.windowGeometry?.samples,
+    brands: uaData.brands,
+    platform: uaData.platform,
+    mobile: uaData.mobile
+  });
+  if (result.band) {
+    penalize(0, "infobar_band", "low", "The page is one Chrome infobar shorter than the window. An unsupported command-line flag, the automation bar, the debugger bar or another Chrome infobar is showing.", { ...result.band, changes: result.changes });
+  }
+  const appeared = result.changes.filter((change) => change.change === "appeared");
+  if (appeared.length) {
+    penalize(0, "infobar_appeared", "low", "A Chrome infobar appeared while the page was open and the window kept its size, as the debugger bar does when an extension attaches.", result.changes);
   }
 }
 

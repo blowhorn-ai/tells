@@ -1,6 +1,7 @@
 import { copyPlain, promiseWithTimeout, safeAsync, sha256 } from "./utils.js";
 import { buildPerformanceMemorySurface } from "./performance-memory.js";
 import { collectExtensions } from "./collect-extensions.js";
+import { pushGeometry, readGeometry } from "./infobar-band.js";
 
 const EME_KEY_SYSTEMS = [
   ["Widevine", "com.widevine.alpha"],
@@ -22,6 +23,7 @@ export async function collectSurfaceIndicators(state) {
   return {
     document: collectDocumentStatus(),
     devtools: collectDevtoolsHeuristic(),
+    windowGeometry: collectWindowGeometry(state),
     performance: buildPerformanceMemorySurface(state),
     resourceTiming: collectResourceTimingSurface(),
     encryptedMedia,
@@ -57,6 +59,14 @@ function collectDevtoolsHeuristic() {
     heightGap,
     threshold
   };
+}
+
+// The probe's readings plus one taken now. A state without the probe still gets the one taken now.
+function collectWindowGeometry(state) {
+  const probe = state?.geometry ? { samples: [...state.geometry.samples], dropped: state.geometry.dropped } : { samples: [], dropped: 0 };
+  const t = state?.startedAt === undefined ? 0 : Math.round(performance.now() - state.startedAt);
+  pushGeometry(probe, readGeometry(window, t));
+  return probe;
 }
 
 function collectResourceTimingSurface() {
