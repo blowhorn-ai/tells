@@ -1,4 +1,5 @@
 import { BEHAVIOR_RECENT_EVENT_LIMIT, scoreBehavior, summarizePointerMoves } from "./behavior-score.js";
+import { pushGeometry, readGeometry } from "./infobar-band.js";
 import { collectPerformanceMemorySnapshot, buildPerformanceMemorySurface } from "./performance-memory.js";
 import { standardDeviation } from "./utils.js";
 
@@ -302,6 +303,13 @@ export function setupSensorProbe(state) {
       interval: roundSensorValue(event.interval)
     });
   }, { passive: true });
+}
+
+// Window and page sizes at load and on every resize, so a Chrome infobar that comes or goes is on record.
+export function setupGeometryProbe(state) {
+  const record = () => pushGeometry(state.geometry, readGeometry(window, Math.round(performance.now() - state.startedAt)));
+  record();
+  window.addEventListener("resize", record, { passive: true });
 }
 
 export function computeBehavior(state, now = performance.now()) {

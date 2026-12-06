@@ -49,7 +49,23 @@
         "reasons": {
           "type": "array",
           "items": { "$ref": "#/$defs/reason" }
+        },
+        "launch_flags": {
+          "description": "Chrome command-line flags this check maps, and whether a page can see each one: directly, through a side effect, or not at all.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/launch_flag" }
         }
+      }
+    },
+    "launch_flag": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["flag", "coverage", "reasons", "how"],
+      "properties": {
+        "flag": { "type": "string", "minLength": 1 },
+        "coverage": { "enum": ["direct", "indirect", "not_detectable"] },
+        "reasons": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "how": { "type": "string", "minLength": 1 }
       }
     },
     "reason": {

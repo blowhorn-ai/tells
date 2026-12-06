@@ -9,6 +9,7 @@ export function createInitialState(clock = performance) {
       orientation: [],
       motion: []
     },
+    geometry: { samples: [], dropped: 0 },
     lastPointerSampleAt: 0,
     interaction: {
       startMs: null,
