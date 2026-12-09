@@ -1,8 +1,26 @@
-area/learning-paths:
+area/ci:
 - changed-files:
   - any-glob-to-any-file:
-    - "content/en/learning-paths/**/*"
-area/challenges:
+    - ".github/**"
+    - "Makefile"
+area/docs:
 - changed-files:
   - any-glob-to-any-file:
-    - "content/en/challenges/**/*"
+    - "**/*.md"
+area/tests:
+- changed-files:
+  - any-glob-to-any-file:
+    - "tests/**"
+    - "playwright.config.js"
+    - "vitest.config.js"
+area/ui:
+- changed-files:
+  - any-glob-to-any-file:
+    - "public/**"
+component/api:
+- changed-files:
+  - any-glob-to-any-file:
+    - "src/**"
+    - "schemas/**"
+    - "migrations/**"
+    - "wrangler.json"
