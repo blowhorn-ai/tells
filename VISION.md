@@ -12,6 +12,8 @@ A few automation markers are decisive on their own; correlated reasons are cappe
 A check that could not run is reported as unchecked, never as clean, and the evidence coverage travels with every verdict.
 Inconclusive evidence costs nothing: a run with no input reads as no input, not as automated input.
 Scoring happens on the server, and every number names the methodology and catalog version it belongs to.
+A score, class or count the page claims is never a verdict input: the Worker derives each one again from the readings.
+A new check stays warn-only until real human runs calibrate it, and a weight or threshold changes only with that calibration attached.
 
 ## Privacy is a setting, never a penalty, and never naive
 
@@ -29,6 +31,8 @@ Anyone may propose a scoring change or a new check, and the contributing guide n
 Agents and harnesses get worked examples of how to call Tells and read its answer.
 A person can baseline their browser, keep their own history of reports, and track which signals they stop or start sending over time.
 A false alarm is fixed at the check, against captured fixtures of real browsers and real automation tools, never by tuning a threshold until a complaint goes away.
+A captured stock automation tool must stay caught, and a tool Tells does not catch yet keeps a capture of today's verdict, so the gap stays visible.
+The CLI prints the JSON body alone on stdout, with documented exit codes, so a harness can read it.
 It runs as one Cloudflare Worker within free allowances, and never pays to keep collecting: a fail-closed budget ledger tightens, samples and finally stops collection before it costs money, and routes are rate-limited at the edge.
 
 ## Its place in Blowhorn
