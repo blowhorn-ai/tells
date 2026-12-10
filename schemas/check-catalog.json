@@ -1,5 +1,5 @@
 {
-  "catalog_version": "1.0.7",
+  "catalog_version": "1.0.8",
   "checks": [
     {
       "id": "request-profile",
@@ -638,11 +638,12 @@
         "Whether everyday native functions (Function.prototype.toString, permissions.query) have been replaced by script",
         "Whether Function.prototype.toString and the navigator.webdriver, languages, and plugins getters agree across the page, a same-origin iframe, a Web Worker, and a Service Worker",
         "Input event trust: scripted events anywhere on the page, the interaction test's typing and clicks included, and events while the document is hidden or unfocused",
-        "Impossible window geometry (a zero outer size)"
+        "Impossible window geometry (a zero outer size)",
+        "Window geometry when the page loads and on every resize: how much shorter the page is than the window, to spot a Chrome infobar such as the unsupported command-line flag bar"
       ],
       "rules": {
         "pass": "No machinery found and no patch seams showing.",
-        "warn": "The CDP probe tripped, everyday functions were replaced by script, Function.prototype.toString or a navigator getter disagrees across contexts, or trusted input arrived while the page lacked focus.",
+        "warn": "The CDP probe tripped, everyday functions were replaced by script, Function.prototype.toString or a navigator getter disagrees across contexts, or trusted input arrived while the page lacked focus, or the page is one Chrome infobar shorter than the window.",
         "fail": "Driver globals or document keys found, scripted input, input into a hidden page, a zero-size window, or evidence the webdriver flag was hidden by patching. These are the most specific findings in the whole report.",
         "na": "Remote-control readings were not collected in this run."
       },
@@ -713,10 +714,107 @@
           "points": 25,
           "severity": "high",
           "since": "v0.2.0"
+        },
+        {
+          "id": "infobar_band",
+          "points": 0,
+          "severity": "low",
+          "since": "master",
+          "note": "Info for now: 0 points and low, so the row warns without costing points while the false-alarm rate is unknown. Judged on Google Chrome and Chromium for macOS, on the reading taken when the page loads, and only when the outer and inner widths are equal (no page zoom, side panel or side DevTools). It matches a gap of 143 or 177 px between the window and the page: one 56 px infobar over the 87 px tab strip and toolbar, or over the 121 px toolbar with the bookmarks bar, as measured on Chrome 158. Chrome's own prompts, such as the default browser bar, are infobars too, which is why it stays info."
+        },
+        {
+          "id": "infobar_appeared",
+          "points": 0,
+          "severity": "low",
+          "since": "master",
+          "note": "Info for now: 0 points and low. Judged on Google Chrome and Chromium on any desktop platform. It matches a resize where the page lost 56 px of height while the window size, the page width and the zoom stayed the same. A bar that goes away is kept in the data but not scored, because people close Chrome's prompts. It is meant for the debugger bar that opens when an extension calls chrome.debugger.attach. An attach on Chrome 158 for macOS showed no bar in testing, so that case is not confirmed on current Chrome."
         }
       ],
       "slug": "remote-control-tells",
-      "page": "/checks/remote-control-tells/"
+      "page": "/checks/remote-control-tells/",
+      "launch_flags": [
+        {
+          "flag": "--enable-automation",
+          "coverage": "direct",
+          "reasons": [
+            "navigator_webdriver",
+            "infobar_band"
+          ],
+          "how": "Sets navigator.webdriver, scored as navigator_webdriver on Browser data, a decisive fail. Chrome also shows its \"controlled by automated test software\" bar, which reads as infobar_band."
+        },
+        {
+          "flag": "--headless",
+          "coverage": "indirect",
+          "reasons": [
+            "client_headless_user_agent"
+          ],
+          "how": "The old headless mode puts HeadlessChrome in the User-Agent, scored as client_headless_user_agent on Browser data, a decisive fail. There is no window, so there is no infobar to measure."
+        },
+        {
+          "flag": "--headless=new",
+          "coverage": "indirect",
+          "reasons": [
+            "client_headless_user_agent"
+          ],
+          "how": "The new headless mode often sends a normal Chrome User-Agent, so the HeadlessChrome marker can miss. Other headless surfaces such as window.chrome are tracked in #96. There is no window, so there is no infobar."
+        },
+        {
+          "flag": "--remote-debugging-port",
+          "coverage": "indirect",
+          "reasons": [
+            "cdp_serialization_signal"
+          ],
+          "how": "cdp_serialization_signal trips only while a DevTools client serializes console arguments, and Chrome 137 and later never fire its getter. A port or a pipe with no client shows no bar."
+        },
+        {
+          "flag": "--remote-debugging-pipe",
+          "coverage": "indirect",
+          "reasons": [
+            "cdp_serialization_signal"
+          ],
+          "how": "The same as --remote-debugging-port: only the CDP probe can see a client that serializes console arguments."
+        },
+        {
+          "flag": "--disable-blink-features=AutomationControlled",
+          "coverage": "indirect",
+          "reasons": [
+            "infobar_band"
+          ],
+          "how": "Hides navigator.webdriver without a script patch, so webdriver_getter_patched and webdriver_own_property stay quiet. Chrome shows its unsupported command-line flag bar, which reads as infobar_band."
+        },
+        {
+          "flag": "--no-sandbox",
+          "coverage": "indirect",
+          "reasons": [
+            "infobar_band"
+          ],
+          "how": "Chrome shows its unsupported command-line flag bar, which reads as infobar_band. Measured on Chrome 158 for macOS."
+        },
+        {
+          "flag": "--silent-debugger-extension-api",
+          "coverage": "not_detectable",
+          "reasons": [],
+          "how": "Shows no bar on Chrome 158 for macOS, and it hides the debugger bar, so infobar_appeared cannot see an attach."
+        },
+        {
+          "flag": "--disable-infobars",
+          "coverage": "not_detectable",
+          "reasons": [],
+          "how": "Deprecated. Chrome 158 shows no bar for it, and nothing a page can read changes."
+        },
+        {
+          "flag": "--load-extension",
+          "coverage": "not_detectable",
+          "reasons": [],
+          "how": "Google Chrome 137 and later ignore it, and Chrome 158 loaded nothing from it in testing. Extension probes name only known extensions, so a generic helper extension is never a fail."
+        },
+        {
+          "flag": "--user-data-dir",
+          "coverage": "not_detectable",
+          "reasons": [],
+          "how": "Nothing a page can read. Every measurement here ran with its own profile and showed no bar."
+        }
+      ]
     },
     {
       "id": "behavioural-classification",

@@ -54,7 +54,14 @@ export const knownGoodBrowserReports = [
       hardwareConcurrency: 10,
       deviceMemory: 8,
       plugins: chromePlugins(),
-      screen: desktopScreen(1440, 900)
+      screen: desktopScreen(1440, 900),
+      userAgentData: {
+        brands: [{ brand: "Chromium", version: "126" }, { brand: "Google Chrome", version: "126" }, { brand: "Not-A.Brand", version: "99" }],
+        mobile: false,
+        platform: "macOS"
+      },
+      // A maximized window on a 1470 x 956 MacBook screen, no flags and DevTools closed, as measured on Chrome 158.
+      windowGeometry: [{ t: 0, outerWidth: 1470, outerHeight: 838, innerWidth: 1470, innerHeight: 751, devicePixelRatio: 2 }]
     },
     worker: {
       platform: "MacIntel",
@@ -189,7 +196,9 @@ export const disallowedKnownGoodReasonIds = [
   "input_while_hidden",
   "input_without_focus",
   "notification_permission_contradiction",
-  "zero_size_window"
+  "zero_size_window",
+  "infobar_band",
+  "infobar_appeared"
 ];
 
 export const automationControlReport = {
@@ -274,6 +283,7 @@ function buildBrowserReport({ name, headers, browser, worker }) {
           notifications: { state: "prompt", permission: "default" }
         },
         screen: browser.screen,
+        ...(browser.userAgentData ? { userAgentData: browser.userAgentData } : {}),
         prototypeChecks: { nativeGetterFailures: [] },
         pluginsConsistency: {
           referenceMismatch: false,
@@ -308,7 +318,8 @@ function buildBrowserReport({ name, headers, browser, worker }) {
       surfaces: {
         performance: {
           samples: [performanceMemorySample()]
-        }
+        },
+        ...(browser.windowGeometry ? { windowGeometry: { samples: browser.windowGeometry, dropped: 0 } } : {})
       },
       network: {
         webrtc: {

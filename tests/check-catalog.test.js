@@ -64,6 +64,11 @@ function quietClient(patch = {}) {
   };
 }
 
+function macChrome(samples) {
+  const userAgentData = { brands: [{ brand: "Google Chrome", version: "158" }], platform: "macOS", mobile: false };
+  return quietClient({ browser: { userAgentData }, surfaces: { windowGeometry: { samples, dropped: 0 } } });
+}
+
 function score(server = {}, client = undefined) {
   return scoreReport({ server: { userAgent: DESKTOP_UA, ...server }, client });
 }
@@ -149,6 +154,11 @@ const triggers = {
   input_while_hidden: () => reason({}, quietClient({ tells: { input: { trustedWhileHidden: 1 } } }), "input_while_hidden"),
   input_without_focus: () => reason({}, quietClient({ tells: { input: { trustedWithoutFocus: 1 } } }), "input_without_focus"),
   zero_size_window: () => reason({}, quietClient({ browser: { screen: { innerWidth: 800, outerWidth: 0, outerHeight: 0 } } }), "zero_size_window"),
+  infobar_band: () => reason({}, macChrome([{ t: 0, outerWidth: 1470, outerHeight: 838, innerWidth: 1470, innerHeight: 695, devicePixelRatio: 2 }]), "infobar_band"),
+  infobar_appeared: () => reason({}, macChrome([
+    { t: 0, outerWidth: 1470, outerHeight: 838, innerWidth: 1470, innerHeight: 751, devicePixelRatio: 2 },
+    { t: 900, outerWidth: 1470, outerHeight: 838, innerWidth: 1470, innerHeight: 695, devicePixelRatio: 2 }
+  ]), "infobar_appeared"),
   request_client_ua_mismatch: () => reason({}, quietClient({ consistency: { userAgentMismatch: { requestUserAgent: "a", browserUserAgent: "b" } } }), "request_client_ua_mismatch"),
   accept_language_mismatch: () => reason({}, quietClient({ consistency: { acceptLanguageMismatch: { requestLanguages: ["de"], browserLanguages: ["en"] } } }), "accept_language_mismatch"),
   client_hint_platform_mismatch: () => reason({}, quietClient({ consistency: { clientHintPlatformMismatch: { requestPlatform: "Windows", browserPlatform: "macOS" } } }), "client_hint_platform_mismatch"),
@@ -224,6 +234,15 @@ describe("check catalog", () => {
       }
       const scored = headerCases[entry.id] ? await scoredHeader(entry.id) : triggers[entry.id]?.();
       expect(scored, entry.id).toMatchObject({ id: entry.id, points: entry.points, severity: entry.severity });
+    }
+  });
+
+  it("maps each launch flag to reasons the Worker scores", () => {
+    const flags = catalog.checks.flatMap((check) => check.launch_flags || []);
+    expect(flags.length).toBeGreaterThan(0);
+    for (const flag of flags) {
+      expect(flag.reasons.every((id) => REASON_IDS.includes(id)), flag.flag).toBe(true);
+      expect(flag.coverage === "not_detectable" ? flag.reasons.length === 0 : flag.reasons.length > 0, flag.flag).toBe(true);
     }
   });
 

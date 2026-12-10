@@ -26,6 +26,7 @@ const RULES = [
 ];
 
 const OUTCOMES = { fail: "Fail", warn: "Warning" };
+const COVERAGE = { direct: "Direct", indirect: "Indirect", not_detectable: "Not detectable" };
 
 export function loadCatalog(repoRoot = root) {
   return JSON.parse(readFileSync(join(repoRoot, "schemas/check-catalog.json"), "utf8"));
@@ -190,6 +191,16 @@ ${ruleItems}
       <h2>Findings</h2>
       <ul>
 ${check.reasons.map((reason) => `          <li><code>${escapeHtml(reason.id)}</code>: ${escapeHtml(reasonText(reason))}</li>`).join("\n")}
+      </ul>
+    </section>`);
+  }
+  if (check.launch_flags?.length) {
+    // Five sections use the five variants once. Plain only when the note card comes after it.
+    sections.push(`    <section class="panel card ${check.note ? "card-plain" : "card-paper"}">
+      <h2>Chrome launch flags</h2>
+      <p>A page cannot read Chrome's command line. Some flags still show through a side effect.</p>
+      <ul>
+${check.launch_flags.map((item) => `          <li><code>${escapeHtml(item.flag)}</code>: ${COVERAGE[item.coverage]}. ${escapeHtml(item.how)}</li>`).join("\n")}
       </ul>
     </section>`);
   }
