@@ -1697,8 +1697,20 @@ input:focus {
 }
 
 .footer-privacy .collect-setting label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   cursor: pointer;
   color: var(--ink);
+}
+
+/* The page-wide input rule is for text fields (full width, padded). A checkbox keeps its own size. */
+.footer-privacy .collect-setting input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  padding: 0;
 }
 
 .footer-privacy .collect-note {
