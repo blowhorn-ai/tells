@@ -222,7 +222,7 @@ export function deriveInteractionThresholds(rows, options = {}) {
     window,
     source: options.source ?? null,
     status: entries.length < minRuns ? "blocked_below_minimum" : allAdopted ? "ready" : "guarded",
-    readyToFlip: entries.length >= minRuns,
+    readyToFlip: entries.length >= minRuns && allAdopted,
     current: { ...current },
     candidate,
     adopted,

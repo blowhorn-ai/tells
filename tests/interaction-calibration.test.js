@@ -142,6 +142,8 @@ describe("interaction calibration (#124)", () => {
     const result = deriveInteractionThresholds(rows);
     expect(result.guards.rhythmPassCv).toMatchObject({ adopted: false, reason: "unstable_split_half" });
     expect(result.adopted.rhythmPassCv).toBe(INTERACTION_THRESHOLDS.rhythmPassCv);
+    expect(result.status).toBe("guarded");
+    expect(result.readyToFlip).toBe(false);
   });
 
   it("counts only completed human runs toward the fit", () => {
