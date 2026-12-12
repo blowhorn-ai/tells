@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildInteractionReport, INTERACTION_PHRASE } from "../public/collect-interaction.js";
+import { buildInteractionReport, INTERACTION_PHRASE, phraseProgress } from "../public/collect-interaction.js";
 import { INTERACTION_CHECK_IDS } from "../public/interaction-checks.js";
 import { validateInteractionReport } from "../public/generated/validate-interaction-report.js";
 import {
@@ -220,6 +220,14 @@ describe("buildInteractionReport", () => {
     const report = buildInteractionReport(events, taskFacts);
     expect(report.focus.blurOutOfOrder).toBe(1);
     expect(statusesOf(report).int_focus).toBe("warn");
+  });
+
+  it("phraseProgress reports only length and match, for the typing status line (#124)", () => {
+    expect(phraseProgress("")).toEqual({ length: 0, phraseLength: INTERACTION_PHRASE.length, matches: false });
+    expect(phraseProgress("tells ")).toEqual({ length: 6, phraseLength: 14, matches: false });
+    expect(phraseProgress(INTERACTION_PHRASE)).toEqual({ length: 14, phraseLength: 14, matches: true });
+    expect(phraseProgress(`${INTERACTION_PHRASE} `).matches).toBe(false);
+    expect(phraseProgress("tells check 43").matches).toBe(false);
   });
 
   it("fails trust for a script-made keyboard activation", () => {

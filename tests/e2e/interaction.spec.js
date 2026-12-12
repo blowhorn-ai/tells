@@ -186,6 +186,22 @@ test("keyboard-only Start and Submit are recorded as keyboard activations and no
   expectWorkerAgreesWithPage(row);
 });
 
+// Enter in the phrase field completes the test (#124): no Submit click is synthesised,
+// so only the Start activation is recorded and the click checks judge that alone.
+test("Enter in the phrase field submits without a Submit activation", async ({ page }) => {
+  const row = await runFamily(page, "enter submits", async () => {
+    await page.locator(TARGET.start).focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("tells check 42");
+    await page.keyboard.press("Enter");
+  });
+  expect(row.interaction.task.completed).toBe(true);
+  expect(row.interaction.click.clicks.map((click) => click.target)).toEqual(["start"]);
+  expect(row.statuses.int_click_chain).toBe("pass");
+  expectWorkerAgreesWithPage(row);
+});
+
 test("a slower inspection started before Submit does not overwrite the verdict for the completed test", async ({ page }) => {
   await openDrill(page);
   let releaseOlder;

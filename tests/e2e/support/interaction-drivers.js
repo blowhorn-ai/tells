@@ -22,7 +22,9 @@ export async function openDrill(page) {
   await page.goto("/");
   await firstReport;
   await expect(page.locator("#runBtn")).toBeEnabled();
-  await page.locator("#panel-challenge > summary").click();
+  // The panel starts open (#124); only click the summary when a driver closed it first.
+  const challenge = page.locator("#panel-challenge");
+  if (!(await challenge.evaluate((panel) => panel.open))) await challenge.locator("> summary").click();
   await page.locator(TARGET.start).waitFor({ state: "visible" });
 }
 

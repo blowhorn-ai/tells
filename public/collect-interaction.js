@@ -56,6 +56,18 @@ export function readFieldFacts(field, phrase = INTERACTION_PHRASE) {
   };
 }
 
+// Progress facts for the status line while typing (#124): how much of the fixed phrase is
+// in the field, nothing about which characters. Completion still requires an exact match,
+// so the evidence is unchanged; the hint only keeps a person from abandoning a run they
+// believe is finished or wrong without knowing why Submit refused it.
+export function phraseProgress(value, phrase = INTERACTION_PHRASE) {
+  return {
+    length: value.length,
+    phraseLength: phrase.length,
+    matches: value === phrase
+  };
+}
+
 // Groups the events on each button into one chain per click: everything since that button's
 // previous click, ending with the click itself. Enter or Space on a button since its previous click
 // is noted too, so a click with no press in its chain can be told apart as a keyboard activation.
