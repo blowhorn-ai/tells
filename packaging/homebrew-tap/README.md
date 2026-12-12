@@ -45,3 +45,7 @@ The source of these files is [`packaging/homebrew-tap/`](https://github.com/blow
 2. Create the public repo `blowhorn-ai/homebrew-tap` with a `main` branch, and copy in `README.md` and `.github/workflows/update-formula.yml`.
 3. Leave GitHub Actions enabled for the repo. The workflow declares `permissions: contents: write` itself, so there is no token or secret to add.
 4. Run Actions > Update formula once. It writes `Formula/tells.rb`, and `brew install blowhorn-ai/tap/tells` works from then on.
+
+## Contributing
+
+Commits, pull requests and comments in this repo carry no AI attribution; for Claude Code sessions, local and cloud, `.claude/hooks/no-ai-attribution.sh` and the `attribution` keys in `.claude/settings.json` enforce this.
