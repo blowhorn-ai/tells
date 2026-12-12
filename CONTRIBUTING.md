@@ -10,6 +10,7 @@ Not sure where to start? First, see the [newcomers welcome guide](https://docs.g
 **Sections**
 - <a name="contributing">General Contribution Flow</a>
   - <a href="#commit-signing">Developer Certificate of Origin</a>
+  - <a href="#no-ai-attribution">No AI Attribution</a>
 
 Relevant coding style guidelines are the Go Code Review Comments and the Formatting and style section of Peter Bourgon's Go: Best Practices for Production Environments.
 
@@ -51,6 +52,10 @@ To ensure all your commits are signed, you may choose to add this alias to your 
 Or you may configure your IDE, for example, Visual Studio Code to automatically sign-off commits for you:
 
 <a href="https://user-images.githubusercontent.com/7570704/64490167-98906400-d25a-11e9-8b8a-5f465b854d49.png" ><img src="https://user-images.githubusercontent.com/7570704/64490167-98906400-d25a-11e9-8b8a-5f465b854d49.png" width="50%"><a>
+
+## <a name="no-ai-attribution">No AI Attribution</a>
+
+Commits, pull requests, issues and comments must not carry AI attribution (co-author trailers naming an AI assistant, "generated with" footers, or session links); for Claude Code sessions, local and cloud, this is enforced by `.claude/hooks/no-ai-attribution.sh` and the `attribution` keys in `.claude/settings.json`.
 
 ## <a name="contributing-docs">Documentation Contribution Flow</a>
 Please contribute! Layer5 documentation uses Jekyll and GitHub Pages to host docs sites. Learn more about [Layer5's documentation framework](https://docs.google.com/document/d/17guuaxb0xsfutBCzyj2CT6OZiFnMu9w4PzoILXhRXSo/edit?usp=sharing). The process of contributing follows this flow:
