@@ -3,7 +3,26 @@
 // this module, so the two sides can never disagree on a status. Every input is a field of the
 // interaction report (schemas/interaction-report.schema.json); nothing here reads the DOM.
 //
-// All thresholds are provisional until calibration on 20+ human runs.
+// All thresholds are provisional until calibration on 20+ completed human runs (#124).
+// The calibration record below is the evidence for that gate, and scripts/calibrate.mjs
+// (--interaction) is the only supported way to derive replacement thresholds from runs:
+// it refuses to adopt fitted values below the minimum, on an unstable split half, or
+// outside the plausibility bounds in that script, so a small sample cannot move them.
+
+export const INTERACTION_CALIBRATED = false;
+
+export const INTERACTION_CALIBRATION = {
+  minimumCompletedHumanRuns: 20,
+  // Completed runs reported by the public 30-day insights aggregate on 2026-12-12
+  // (the falsealarm card, GET /api/insights, burst days scaled down). That count
+  // covers every completion, human-class or not, and sits well below the minimum.
+  // Per-run interaction metrics are not in the public aggregate or this repo: they
+  // stay in the private raw store, and a maintainer export of 20+ completed human
+  // runs is what a future calibration run fits.
+  nCompletedRuns: 7,
+  window: { from: "2026-11-13", to: "2026-12-12", label: "last 30 days" },
+  source: "public insights aggregate, 2026-12-12"
+};
 
 export const INTERACTION_THRESHOLDS = {
   centrePassPx: 1,
@@ -55,7 +74,6 @@ const CLICK_ORDERS = [
   ["pointerdown", "pointerup", "mouseup", "click"],
   ["pointerdown", "mousedown", "mouseup", "click"]
 ];
-const T = INTERACTION_THRESHOLDS;
 
 // Each evaluator returns { status, observed } from the report alone.
 const EVALUATORS = {
@@ -113,7 +131,7 @@ const EVALUATORS = {
     return result("pass", "coalesced pointer events present before every click");
   },
 
-  int_premove(report) {
+  int_premove(report, T) {
     const mouse = report.click.clicks.filter((click) => isPointerClick(click) && click.pointerType === "mouse");
     if (!mouse.length) return na("no mouse clicks (touch or pen not judged)");
     const samples = mouse.map((click) => click.premoveSamples || 0);
@@ -123,7 +141,7 @@ const EVALUATORS = {
     return result("warn", `thin pointer movement before some clicks (${samples.join(", ")} samples)`);
   },
 
-  int_centre(report) {
+  int_centre(report, T) {
     const trusted = trustedPointerClicks(report).filter((click) => click.offsetFromCentre);
     if (!trusted.length) return na("no trusted pointer clicks");
     const distances = trusted.map((click) => Math.hypot(click.offsetFromCentre.dx, click.offsetFromCentre.dy));
@@ -133,7 +151,7 @@ const EVALUATORS = {
     return result("fail", `every click within ${T.centreFailPx} px of centre`);
   },
 
-  int_press(report) {
+  int_press(report, T) {
     const presses = trustedPointerClicks(report).map((click) => click.pressMs).filter((value) => value !== null && value !== undefined);
     if (!presses.length) return na("no press durations");
     if (presses.every((ms) => ms >= T.pressPassMinMs && ms <= T.pressPassMaxMs)) return result("pass", `press held ${T.pressPassMinMs} to ${T.pressPassMaxMs} ms on every click`);
@@ -162,7 +180,7 @@ const EVALUATORS = {
     return result("pass", "value matches the typed keys");
   },
 
-  int_key_rhythm(report) {
+  int_key_rhythm(report, T) {
     const stats = report.typing.intervalMs;
     if (!stats || stats.n < T.rhythmMinIntervals) return na(`fewer than ${T.rhythmMinIntervals} key intervals`);
     const { cv, mean } = stats;
@@ -172,7 +190,7 @@ const EVALUATORS = {
     return result("warn", observed);
   },
 
-  int_dwell(report) {
+  int_dwell(report, T) {
     const { counts, dwellMs: stats } = report.typing;
     if (!stats || stats.n === 0) {
       // Text that arrived by paste has no key holds to judge, so there is nothing to check.
@@ -186,7 +204,7 @@ const EVALUATORS = {
     return result("warn", observed);
   },
 
-  int_task_speed(report) {
+  int_task_speed(report, T) {
     const { durationMs } = report.task;
     if (durationMs === null) return na("no task duration");
     const observed = `${round(durationMs / 1000)} s from Start to Submit`;
@@ -199,7 +217,7 @@ const EVALUATORS = {
   // fires on the control that is leaving. Focus with no preceding click or key, typing into an
   // unfocused field, a blur with nothing focused, and Submit without the field ever being focused
   // are all warnings, never fails.
-  int_focus(report) {
+  int_focus(report, T) {
     const focus = report.focus;
     const problems = [];
     if (focus.phraseFocused !== true) problems.push("phrase field was never focused");
@@ -221,7 +239,7 @@ const EVALUATORS = {
 
   // Warn-only. Trusted input while the tab is hidden or the page is unfocused is an automation tell.
   // With no trusted input there is nothing to judge. A count above the pass line warns and never fails.
-  int_visibility(report) {
+  int_visibility(report, T) {
     const { trustedInput, trustedWhileHidden, trustedWithoutFocus } = report.visibility;
     if (!trustedInput) return na("no trusted input");
     const problems = [];
@@ -236,14 +254,16 @@ const EVALUATORS = {
   }
 };
 
-// Every check in INTERACTION_CHECK_IDS, in order, with the provisional flag set. Nothing is
-// judged unless the test was completed: an untaken or abandoned test has no evidence to weigh.
-export function evaluateInteractionChecks(report) {
+// Every check in INTERACTION_CHECK_IDS, in order. Nothing is judged unless the test was
+// completed: an untaken or abandoned test has no evidence to weigh. The thresholds
+// argument exists for calibration tooling (scripts/calibrate.mjs); production callers
+// omit it and get INTERACTION_THRESHOLDS, so the page and the Worker cannot disagree.
+export function evaluateInteractionChecks(report, thresholds = INTERACTION_THRESHOLDS) {
   const completed = report.task.completed === true;
   return INTERACTION_CHECK_IDS.map((id) => ({
     id,
-    ...(completed ? EVALUATORS[id](report) : na("task not completed")),
-    provisional: true
+    ...(completed ? EVALUATORS[id](report, thresholds) : na("task not completed")),
+    provisional: !INTERACTION_CALIBRATED
   }));
 }
 

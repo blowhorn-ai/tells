@@ -236,12 +236,12 @@ test.describe("independent panel controls", () => {
       )
     );
 
-    // Interaction Test starts collapsed.
-    await expect(challenge).not.toHaveAttribute("open", "");
-
-    // Open Interaction Test.
-    await challenge.locator("summary").click();
+    // Interaction Test starts open, so the test is reachable without opening a panel (#124).
     await expect(challenge).toHaveAttribute("open", "");
+
+    // Close Interaction Test.
+    await challenge.locator("summary").click();
+    await expect(challenge).not.toHaveAttribute("open", "");
 
     // Diagnostic panels should retain their initial states.
     const statesAfterOpening = await Promise.all(
@@ -252,9 +252,9 @@ test.describe("independent panel controls", () => {
 
     expect(statesAfterOpening).toEqual(initialStates);
 
-    // Close Interaction Test.
+    // Open Interaction Test again.
     await challenge.locator("summary").click();
-    await expect(challenge).not.toHaveAttribute("open", "");
+    await expect(challenge).toHaveAttribute("open", "");
 
     // Diagnostic panels should still retain their initial states.
     const statesAfterClosing = await Promise.all(
@@ -269,8 +269,8 @@ test.describe("independent panel controls", () => {
   test("Expand all and Collapse all affect only diagnostic panels", async ({ page }) => {
     const challenge = page.locator("#panel-challenge");
 
-    // Open Interaction Test first.
-    await challenge.locator("summary").click();
+    // Interaction Test starts open; make sure it is open before collapsing the rest.
+    if (!(await challenge.evaluate((panel) => panel.open))) await challenge.locator("summary").click();
     await expect(challenge).toHaveAttribute("open", "");
 
     // Collapse all diagnostic panels.

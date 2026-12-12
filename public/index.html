@@ -109,21 +109,21 @@
       </div>
     </section>
 
-    <details class="panel card card-dispatch challenge-panel toggle-panel" id="panel-challenge">
+    <details class="panel card card-dispatch challenge-panel toggle-panel" id="panel-challenge" open>
       <summary>
         <span class="summary-icon challenge-toggle-icon" aria-hidden="true"></span>
         <span>Interaction test</span>
         <small>Start, type one phrase, submit. Under 20 seconds</small>
       </summary>
       <div class="challenge-form">
-        <p class="muted">Press Start to open the field, click it, type the phrase, then press Submit. Enter or Space on Start
-          or Submit works too. The phrase is fixed, so nothing you type is read or sent. Only how the clicks
-          and keys arrived is counted.</p>
+        <p class="muted">Press Start to open the field, click it, type the phrase, then press Submit or Enter in the
+          field. Enter or Space on Start or Submit works too. The phrase is fixed, so nothing you type is read or
+          sent. Only how the clicks and keys arrived is counted.</p>
         <div>
           <button type="button" class="button-secondary" data-tells-target="start">Start</button>
         </div>
         <label class="field">Type this phrase: <code>tells check 42</code>
-          <input data-tells-target="phrase" autocomplete="off" spellcheck="false" aria-describedby="challengeStatus" disabled></label>
+          <input data-tells-target="phrase" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="challengeStatus" disabled></label>
         <div>
           <button type="button" data-tells-target="submit">Submit</button>
         </div>

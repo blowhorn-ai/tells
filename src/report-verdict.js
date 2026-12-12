@@ -4,7 +4,7 @@ import { classifyStability } from "../public/fingerprint-stability.js";
 import { validateFingerprintStability } from "../public/generated/validate-fingerprint-stability.js";
 import { validateInteractionReport } from "../public/generated/validate-interaction-report.js";
 import { classifyInfobarBand } from "../public/infobar-band.js";
-import { evaluateInteractionChecks, INTERACTION_CHECK_IDS } from "../public/interaction-checks.js";
+import { evaluateInteractionChecks, INTERACTION_CALIBRATED, INTERACTION_CHECK_IDS } from "../public/interaction-checks.js";
 import { doNotTrackState, thirdPartyCookieStatus } from "../public/tracker-blocking.js";
 import { getSuspiciousProxyHeaders } from "./proxy-headers.js";
 import { HEADER_REASON_IDS } from "./server-signals.js";
@@ -22,11 +22,13 @@ import {
   parseClientHintToken
 } from "./header-consistency.js";
 
-// The interaction checks are provisional and stay warn-only until 20+ human runs have set their
-// thresholds. While this is false a raw fail adds a medium reason and a raw warn adds a low one, and
-// the most the checks can ever take off the score is 37, so they cannot make a verdict bot on their own.
-// Setting it to true scores a raw fail high and a raw warn medium.
-export const INTERACTION_CALIBRATED = false;
+// The interaction checks are provisional and stay warn-only until 20+ completed human runs
+// have set their thresholds (the flag and the calibration record live with the thresholds
+// in public/interaction-checks.js). While the flag is false a raw fail adds a medium reason
+// and a raw warn adds a low one, and the most the checks can ever take off the score is 37,
+// so they cannot make a verdict bot on their own. Setting it to true scores a raw fail high
+// and a raw warn medium; scripts/calibrate.mjs only endorses that once its guard passes.
+export { INTERACTION_CALIBRATED };
 
 // Every reason id scoreReport can emit. Scoring an id that is not listed throws, so a new reason has to be
 // registered here, and the page needs a plain phrase for each one (REASON_PLAIN in public/checks-view-model.js).
@@ -98,9 +100,13 @@ export const REASON_IDS = Object.freeze([
 ]);
 const REGISTERED_REASONS = new Set(REASON_IDS);
 
-const INTERACTION_RULES = INTERACTION_CALIBRATED
+export const INTERACTION_RULES = INTERACTION_CALIBRATED
   ? { fail: { severity: "high", points: 25 }, warn: { severity: "medium", points: 12 } }
   : { fail: { severity: "medium", points: 3 }, warn: { severity: "low", points: 1 } };
+// The calibrated rule set, exported for calibration tooling: the before/after counts in
+// scripts/calibrate.mjs score a candidate threshold set with these points, whatever the
+// flag says today. Production scoring always uses INTERACTION_RULES above.
+export const INTERACTION_RULES_CALIBRATED = { fail: { severity: "high", points: 25 }, warn: { severity: "medium", points: 12 } };
 
 export function enrichClientConsistency(client, server) {
   if (!client || typeof client !== "object") return client;
@@ -266,7 +272,10 @@ export function scoreReport(
   report,
   interaction = deriveInteraction(report.client?.interaction),
   behavior = deriveBehavior(report.client?.behavior, interaction?.task?.completed === true),
-  stability = deriveFingerprintStability(report.client?.fingerprints?.stability)
+  stability = deriveFingerprintStability(report.client?.fingerprints?.stability),
+  // Calibration tooling only (scripts/calibrate.mjs): score a candidate interaction
+  // rule set for before/after counts. Production callers omit it.
+  interactionRules = INTERACTION_RULES
 ) {
   const reasons = [];
   let score = 100;
@@ -451,7 +460,7 @@ export function scoreReport(
     }
   }
 
-  scoreInteraction(interaction, penalize, new Set(reasons.map((reason) => reason.id)));
+  scoreInteraction(interaction, penalize, new Set(reasons.map((reason) => reason.id)), interactionRules);
 
   const categoryCaps = [];
   for (const [category, { cap, ids }] of Object.entries(CATEGORY_CAPS)) {
@@ -516,7 +525,7 @@ export function deriveInteraction(interaction) {
 // Takes the result of deriveInteraction, so the report is not validated or evaluated a second time.
 // scoredIds holds the reason ids already scored for this report. int_trusted counts the same script-made events
 // as synthetic_input (scoreRemoteControlTells), so when that has scored, int_trusted keeps its status but adds nothing.
-export function scoreInteraction(interaction, penalize, scoredIds = new Set()) {
+export function scoreInteraction(interaction, penalize, scoredIds = new Set(), rules = INTERACTION_RULES) {
   if (interaction === undefined) return;
   if (interaction === null) {
     penalize(5, "interaction_report_invalid", "low", "Interaction report did not match its schema and was not scored.");
@@ -524,10 +533,10 @@ export function scoreInteraction(interaction, penalize, scoredIds = new Set()) {
   }
   if (interaction.task.completed !== true) return;
   for (const check of interaction.checks) {
-    const rule = INTERACTION_RULES[check.status];
+    const rule = rules[check.status];
     if (!rule) continue;
     if (check.id === "int_trusted" && scoredIds.has("synthetic_input")) continue;
-    penalize(rule.points, check.id, rule.severity, `Interaction test: ${check.observed}.`, { status: check.status, provisional: true });
+    penalize(rule.points, check.id, rule.severity, `Interaction test: ${check.observed}.`, { status: check.status, provisional: check.provisional ?? !INTERACTION_CALIBRATED });
   }
 }
 
