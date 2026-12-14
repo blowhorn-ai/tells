@@ -10,6 +10,8 @@ export function buildSurfaceSummary(report) {
 
   return {
     "DevTools heuristic": formatDevtools(surfaces.devtools),
+    "Side chrome (not scored)": formatSideChrome(surfaces.sideChrome),
+    "Takeover overlay": formatTakeoverOverlay(surfaces.takeoverOverlay),
     Document: formatDocumentStatus(surfaces.document),
     "Approx FPS": performance.fps?.supported ? String(performance.fps.approximateFps) : "n/a",
     "Heap limit": formatBytes(performance.memory?.jsHeapSizeLimit),
@@ -197,6 +199,18 @@ function idFreeLabels(idFree) {
     labels.push(idFree.contentBlocker.class);
   }
   return labels;
+}
+
+function formatSideChrome(sideChrome) {
+  if (!sideChrome) return "none detected";
+  const arrival = sideChrome.appearedAfterResize ? "opened during the visit" : "present from load";
+  return `${sideChrome.widthGap}px wide, ${arrival}; side panel, docked DevTools or zoom`;
+}
+
+function formatTakeoverOverlay(overlay) {
+  if (!overlay?.scanned) return "not scanned";
+  const foreign = (overlay.candidates || []).filter((candidate) => candidate.pageOwn === false);
+  return foreign.length ? "foreign full-viewport overlay found" : "none found";
 }
 
 function formatDevtools(devtools) {

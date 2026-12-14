@@ -1,5 +1,5 @@
 {
-  "catalog_version": "1.0.8",
+  "catalog_version": "1.0.9",
   "checks": [
     {
       "id": "request-profile",
@@ -505,7 +505,8 @@
       "reads": [
         "Capped catalog of public Chromium extension resources (Chrome Web Store ids, plus Edge add-on ids where an official listing exists), and on every browser an id-free pass for extension-scheme URLs and a content-blocker bait. Safari and Firefox are not probed by id. A miss is inconclusive, not proof of absence. The report and the JSON export include the probe catalog version, method, timeouts, categories, and plain-language insights. Stored catalog rows omit per-product probe hits. Results are display-only and are not scored.",
         "Speech synthesis voices",
-        "Media and DRM capability, sensor availability, document policy, DevTools state"
+        "Media and DRM capability, sensor availability, document policy, DevTools state",
+        "Side-chrome width gap from the window geometry readings: outerWidth minus innerWidth over 160 px on the latest reading, as a docked side panel, docked DevTools or page zoom leaves. Displayed only and never scored, so a DevTools-open session is not called a bot. Promoting it needs evidence the gap shape separates a docked side panel from DevTools (#135)."
       ],
       "rules": {
         "pass": "The surfaces are reported, not scored on their own. Their weight is in combination: each is a small fact, and together they single out one browser in a crowd.",
@@ -639,11 +640,12 @@
         "Whether Function.prototype.toString and the navigator.webdriver, languages, and plugins getters agree across the page, a same-origin iframe, a Web Worker, and a Service Worker",
         "Input event trust: scripted events anywhere on the page, the interaction test's typing and clicks included, and events while the document is hidden or unfocused",
         "Impossible window geometry (a zero outer size)",
-        "Window geometry when the page loads and on every resize: how much shorter the page is than the window, to spot a Chrome infobar such as the unsupported command-line flag bar"
+        "Window geometry when the page loads and on every resize: how much shorter the page is than the window, to spot a Chrome infobar such as the unsupported command-line flag bar",
+        "Foreign full-viewport overlays: a fixed host element that is not part of this page's own markup at boot, covers at least 90 percent of the viewport each way, and takes the hit test at the viewport center so the page's own controls no longer hit-test, as a remote-control take-control layer does. An extension-scheme URL in its tree is extra evidence; the extension id is not collected"
       ],
       "rules": {
         "pass": "No machinery found and no patch seams showing.",
-        "warn": "The CDP probe tripped, everyday functions were replaced by script, Function.prototype.toString or a navigator getter disagrees across contexts, or trusted input arrived while the page lacked focus, or the page is one Chrome infobar shorter than the window.",
+        "warn": "The CDP probe tripped, everyday functions were replaced by script, Function.prototype.toString or a navigator getter disagrees across contexts, trusted input arrived while the page lacked focus, the page is one Chrome infobar shorter than the window, or a foreign overlay covers the viewport and blocks the page's own controls.",
         "fail": "Driver globals or document keys found, scripted input, input into a hidden page, a zero-size window, or evidence the webdriver flag was hidden by patching. These are the most specific findings in the whole report.",
         "na": "Remote-control readings were not collected in this run."
       },
@@ -728,6 +730,13 @@
           "severity": "low",
           "since": "master",
           "note": "Info for now: 0 points and low. Judged on Google Chrome and Chromium on any desktop platform. It matches a resize where the page lost 56 px of height while the window size, the page width and the zoom stayed the same. A bar that goes away is kept in the data but not scored, because people close Chrome's prompts. It is meant for the debugger bar that opens when an extension calls chrome.debugger.attach. An attach on Chrome 158 for macOS showed no bar in testing, so that case is not confirmed on current Chrome."
+        },
+        {
+          "id": "takeover_overlay",
+          "points": 12,
+          "severity": "medium",
+          "since": "master",
+          "note": "12 points, medium, and never decisive on its own. Judged against this page's own markup at boot: the candidate must be fixed, cover at least 90 percent of the viewport each way, block the hit test at the viewport center, and be foreign (not present at boot and not rendered inside the page's own containers, or carrying an extension-scheme URL in its tree). A clean page passes, and a consumer extension such as a password manager does not fail on its own: its icons and menus never cover the viewport, and an extension URL alone never scores. The page's own fixed backdrop is pointer-events none and never qualifies. An overlay injected before the page boots with no extension URL in its tree can be missed. The docked side panel that can accompany a takeover is the display-only side-chrome gap on Fingerprint surfaces. The debugger infobar from chrome.debugger attach, not only --remote-debugging-port, stays with infobar_band and infobar_appeared from #134; attach and detach cycles make that height flicker (#135)."
         }
       ],
       "slug": "remote-control-tells",

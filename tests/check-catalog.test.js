@@ -159,6 +159,7 @@ const triggers = {
     { t: 0, outerWidth: 1470, outerHeight: 838, innerWidth: 1470, innerHeight: 751, devicePixelRatio: 2 },
     { t: 900, outerWidth: 1470, outerHeight: 838, innerWidth: 1470, innerHeight: 695, devicePixelRatio: 2 }
   ]), "infobar_appeared"),
+  takeover_overlay: () => reason({}, quietClient({ surfaces: { takeoverOverlay: { scanned: true, candidates: [{ tag: "div", position: "fixed", coverageWidth: 1, coverageHeight: 1, hitTestBlocked: true, addedAfterLoad: true, extensionUrl: true, pageOwn: false, t: 1200 }] } } }), "takeover_overlay"),
   request_client_ua_mismatch: () => reason({}, quietClient({ consistency: { userAgentMismatch: { requestUserAgent: "a", browserUserAgent: "b" } } }), "request_client_ua_mismatch"),
   accept_language_mismatch: () => reason({}, quietClient({ consistency: { acceptLanguageMismatch: { requestLanguages: ["de"], browserLanguages: ["en"] } } }), "accept_language_mismatch"),
   client_hint_platform_mismatch: () => reason({}, quietClient({ consistency: { clientHintPlatformMismatch: { requestPlatform: "Windows", browserPlatform: "macOS" } } }), "client_hint_platform_mismatch"),

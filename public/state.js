@@ -10,6 +10,7 @@ export function createInitialState(clock = performance) {
       motion: []
     },
     geometry: { samples: [], dropped: 0 },
+    overlay: null,
     lastPointerSampleAt: 0,
     interaction: {
       startMs: null,

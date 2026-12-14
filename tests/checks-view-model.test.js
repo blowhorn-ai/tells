@@ -49,7 +49,7 @@ describe("check rows", () => {
     expect(rows["Datacenter pattern"].result).toBe("Comcast Cable Communications: not a hosting name");
     expect(rows["VPN / proxy / Tor intelligence"].result).toBe("no VPN, proxy, Tor or hosting flags");
     expect(rows["Proxy indicators"].result).toBe("no forwarding headers");
-    expect(rows["Remote-control tells"].result).toBe("no driver globals · native webdriver getter");
+    expect(rows["Remote-control tells"].result).toBe("no driver globals · native webdriver getter · no foreign overlay");
     expect(rows["Latency"].result).toContain("TCP 21 ms");
     expect(rows["Interaction"].result).toBe("not taken");
     for (const row of Object.values(rows)) expect(row.result).not.toMatch(/^(checked|recorded)$/i);
@@ -455,6 +455,11 @@ describe("verdict card fields", () => {
             { t: 1600, outerWidth: 1470, outerHeight: 838, innerWidth: 1470, innerHeight: 695, devicePixelRatio: 2 }
           ],
           dropped: 0
+        },
+        // A foreign take-control overlay over the same visit.
+        takeoverOverlay: {
+          scanned: true,
+          candidates: [{ tag: "div", position: "fixed", coverageWidth: 1, coverageHeight: 1, hitTestBlocked: true, addedAfterLoad: true, extensionUrl: false, pageOwn: false, t: 1200 }]
         }
       }
     });

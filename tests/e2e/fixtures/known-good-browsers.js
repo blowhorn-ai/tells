@@ -60,8 +60,10 @@ export const knownGoodBrowserReports = [
         mobile: false,
         platform: "macOS"
       },
-      // A maximized window on a 1470 x 956 MacBook screen, no flags and DevTools closed, as measured on Chrome 158.
-      windowGeometry: [{ t: 0, outerWidth: 1470, outerHeight: 838, innerWidth: 1470, innerHeight: 751, devicePixelRatio: 2 }]
+      // A maximized window on a 1470 x 956 MacBook screen, no flags, no side panel and DevTools closed, as measured on Chrome 158.
+      windowGeometry: [{ t: 0, outerWidth: 1470, outerHeight: 838, innerWidth: 1470, innerHeight: 751, devicePixelRatio: 2 }],
+      takeoverOverlay: { scanned: true, candidates: [] },
+      sideChrome: null
     },
     worker: {
       platform: "MacIntel",
@@ -198,7 +200,8 @@ export const disallowedKnownGoodReasonIds = [
   "notification_permission_contradiction",
   "zero_size_window",
   "infobar_band",
-  "infobar_appeared"
+  "infobar_appeared",
+  "takeover_overlay"
 ];
 
 export const automationControlReport = {
@@ -319,7 +322,9 @@ function buildBrowserReport({ name, headers, browser, worker }) {
         performance: {
           samples: [performanceMemorySample()]
         },
-        ...(browser.windowGeometry ? { windowGeometry: { samples: browser.windowGeometry, dropped: 0 } } : {})
+        ...(browser.windowGeometry ? { windowGeometry: { samples: browser.windowGeometry, dropped: 0 } } : {}),
+        ...(browser.takeoverOverlay ? { takeoverOverlay: browser.takeoverOverlay } : {}),
+        ...("sideChrome" in browser ? { sideChrome: browser.sideChrome } : {})
       },
       network: {
         webrtc: {

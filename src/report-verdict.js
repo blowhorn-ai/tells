@@ -4,6 +4,7 @@ import { classifyStability } from "../public/fingerprint-stability.js";
 import { validateFingerprintStability } from "../public/generated/validate-fingerprint-stability.js";
 import { validateInteractionReport } from "../public/generated/validate-interaction-report.js";
 import { classifyInfobarBand } from "../public/infobar-band.js";
+import { classifyTakeoverOverlay } from "../public/takeover-overlay.js";
 import { evaluateInteractionChecks, INTERACTION_CALIBRATED, INTERACTION_CHECK_IDS } from "../public/interaction-checks.js";
 import { doNotTrackState, thirdPartyCookieStatus } from "../public/tracker-blocking.js";
 import { getSuspiciousProxyHeaders } from "./proxy-headers.js";
@@ -64,6 +65,7 @@ export const REASON_IDS = Object.freeze([
   "zero_size_window",
   "infobar_band",
   "infobar_appeared",
+  "takeover_overlay",
   "ua_platform_mismatch",
   "worker_platform_mismatch",
   "iframe_platform_mismatch",
@@ -656,6 +658,18 @@ export function scoreRemoteControlTells(client, { isMobileBrowser = false } = {}
     });
   }
   if (!isMobileBrowser) scoreInfobarBand(client, penalize);
+  scoreTakeoverOverlay(client, penalize);
+}
+
+// A foreign full-viewport overlay that blocks the hit test at the viewport center, as a
+// remote-control extension's take-control layer does. 12 points, medium: strong on its own,
+// never decisive, and a consumer extension's small icons and menus never reach the shape.
+// The side-panel width gap that can accompany it is display-only (surfaces.sideChrome) and
+// scores nothing here, so docked DevTools is not called a bot.
+export function scoreTakeoverOverlay(client, penalize) {
+  const finding = classifyTakeoverOverlay(client?.surfaces?.takeoverOverlay);
+  if (!finding) return;
+  penalize(12, "takeover_overlay", "medium", "A foreign overlay covers the viewport and blocks the page's own controls at the center, as a remote-control take-control layer does.", finding);
 }
 
 // Both reasons are info for now: 0 points, low, so the row warns while the false-alarm rate is unknown.
@@ -725,13 +739,13 @@ export function detectionMatrix(server, client) {
     rows.push(
       { name: "Browser data", status: "checked", notes: "Navigator, screen, storage, media, permissions, and client hints." },
       { name: "Browser fingerprint", status: "checked", notes: "Canvas, WebGL, audio, fonts, and graphics capability hashes." },
-      { name: "Fingerprint surfaces", status: "checked", notes: "Performance memory, resource timing, EME, speech voices, feature policy, sensor surfaces, and a capped extension discovery probe. Extension discovery is display-only, and a miss is inconclusive." },
+      { name: "Fingerprint surfaces", status: "checked", notes: "Performance memory, resource timing, EME, speech voices, feature policy, sensor surfaces, a capped extension discovery probe, and the display-only side-chrome width gap. Extension discovery is display-only, and a miss is inconclusive." },
       { name: "Tracker blocking", status: "checked", notes: "Whether a frame from another site can keep a cookie, and the Do Not Track setting. Reported, never scored." },
       { name: "Performance memory pings", status: "checked", notes: "Heap used, heap total, and heap limit are sent with latency pings and checked for impossible values." },
       { name: "Worker consistency", status: "checked", notes: "Cross-context browser consistency checks." },
       { name: "WebRTC network clues", status: "checked", notes: "Candidate and address consistency signals." },
       { name: "Latency", status: "checked", notes: "Browser-to-edge timing signals." },
-      { name: "Remote-control tells", status: "checked", notes: "Patched webdriver getters, replaced native functions, driver keys on document, script-generated or hidden-page input, zero-size windows, and permission contradictions." },
+      { name: "Remote-control tells", status: "checked", notes: "Patched webdriver getters, replaced native functions, driver keys on document, script-generated or hidden-page input, zero-size windows, permission contradictions, Chrome infobars, and foreign full-viewport overlays." },
       { name: "Behavioural classification", status: "checked", notes: "Pointer, key, scroll, focus, and timing activity." },
       { name: "Interaction", status: "checked", notes: "Start, type-in and Submit: click order and geometry, press length, key rhythm and dwell, focus and blur, tab visibility, and whether the value arrived as typed keys." }
     );

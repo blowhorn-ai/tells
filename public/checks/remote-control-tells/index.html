@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="What the Remote-control tells check reads, how Pass, Warning, Fail and Not available are decided, and the points it can subtract. Catalog 1.0.8.">
+  <meta name="description" content="What the Remote-control tells check reads, how Pass, Warning, Fail and Not available are decided, and the points it can subtract. Catalog 1.0.9.">
   <meta name="theme-color" content="#1E2117" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <title>Remote-control tells check | Blowhorn Tells</title>
@@ -45,7 +45,7 @@
   <main id="main" class="wrap doc-page">
     <p class="eyebrow"><a href="/checks/">Check guide</a> · Automation flags</p>
     <h1>Remote-control tells</h1>
-    <p class="lede">Group: automation. Since master. Catalog 1.0.8.</p>
+    <p class="lede">Group: automation. Since master. Catalog 1.0.9.</p>
     <section class="panel card card-field">
       <h2>What Tells reads</h2>
       <ul>
@@ -57,6 +57,7 @@
           <li>Input event trust: scripted events anywhere on the page, the interaction test's typing and clicks included, and events while the document is hidden or unfocused</li>
           <li>Impossible window geometry (a zero outer size)</li>
           <li>Window geometry when the page loads and on every resize: how much shorter the page is than the window, to spot a Chrome infobar such as the unsupported command-line flag bar</li>
+          <li>Foreign full-viewport overlays: a fixed host element that is not part of this page's own markup at boot, covers at least 90 percent of the viewport each way, and takes the hit test at the viewport center so the page's own controls no longer hit-test, as a remote-control take-control layer does. An extension-scheme URL in its tree is extra evidence; the extension id is not collected</li>
       </ul>
     </section>
 
@@ -64,7 +65,7 @@
       <h2>How the result is decided</h2>
       <ul>
           <li><strong>Pass:</strong> No machinery found and no patch seams showing.</li>
-          <li><strong>Warning:</strong> The CDP probe tripped, everyday functions were replaced by script, Function.prototype.toString or a navigator getter disagrees across contexts, or trusted input arrived while the page lacked focus, or the page is one Chrome infobar shorter than the window.</li>
+          <li><strong>Warning:</strong> The CDP probe tripped, everyday functions were replaced by script, Function.prototype.toString or a navigator getter disagrees across contexts, trusted input arrived while the page lacked focus, the page is one Chrome infobar shorter than the window, or a foreign overlay covers the viewport and blocks the page's own controls.</li>
           <li><strong>Fail:</strong> Driver globals or document keys found, scripted input, input into a hidden page, a zero-size window, or evidence the webdriver flag was hidden by patching. These are the most specific findings in the whole report.</li>
           <li><strong>Not available:</strong> Remote-control readings were not collected in this run.</li>
       </ul>
@@ -86,6 +87,7 @@
           <li><code>zero_size_window</code>: high, 25 points. since v0.2.0</li>
           <li><code>infobar_band</code>: low, 0 points. since master. Info for now: 0 points and low, so the row warns without costing points while the false-alarm rate is unknown. Judged on Google Chrome and Chromium for macOS, on the reading taken when the page loads, and only when the outer and inner widths are equal (no page zoom, side panel or side DevTools). It matches a gap of 143 or 177 px between the window and the page: one 56 px infobar over the 87 px tab strip and toolbar, or over the 121 px toolbar with the bookmarks bar, as measured on Chrome 158. Chrome's own prompts, such as the default browser bar, are infobars too, which is why it stays info.</li>
           <li><code>infobar_appeared</code>: low, 0 points. since master. Info for now: 0 points and low. Judged on Google Chrome and Chromium on any desktop platform. It matches a resize where the page lost 56 px of height while the window size, the page width and the zoom stayed the same. A bar that goes away is kept in the data but not scored, because people close Chrome's prompts. It is meant for the debugger bar that opens when an extension calls chrome.debugger.attach. An attach on Chrome 158 for macOS showed no bar in testing, so that case is not confirmed on current Chrome.</li>
+          <li><code>takeover_overlay</code>: medium, 12 points. since master. 12 points, medium, and never decisive on its own. Judged against this page's own markup at boot: the candidate must be fixed, cover at least 90 percent of the viewport each way, block the hit test at the viewport center, and be foreign (not present at boot and not rendered inside the page's own containers, or carrying an extension-scheme URL in its tree). A clean page passes, and a consumer extension such as a password manager does not fail on its own: its icons and menus never cover the viewport, and an extension URL alone never scores. The page's own fixed backdrop is pointer-events none and never qualifies. An overlay injected before the page boots with no extension URL in its tree can be missed. The docked side panel that can accompany a takeover is the display-only side-chrome gap on Fingerprint surfaces. The debugger infobar from chrome.debugger attach, not only --remote-debugging-port, stays with infobar_band and infobar_appeared from #134; attach and detach cycles make that height flicker (#135).</li>
       </ul>
     </section>
 

@@ -103,6 +103,7 @@
                   "zero_size_window",
                   "infobar_band",
                   "infobar_appeared",
+                  "takeover_overlay",
                   "ua_platform_mismatch",
                   "worker_platform_mismatch",
                   "iframe_platform_mismatch",
