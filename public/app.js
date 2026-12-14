@@ -6,6 +6,7 @@ import {
   BEHAVIOR_CHECKPOINTS_MS,
   setupEventCapture,
   setupGeometryProbe,
+  setupOverlayProbe,
   setupPerformanceProbe,
   setupRafProbe,
   setupSensorProbe
@@ -22,6 +23,7 @@ function boot() {
   setupPerformanceProbe(state, renderPerformanceMemorySurface);
   setupSensorProbe(state);
   setupGeometryProbe(state);
+  setupOverlayProbe(state);
   setupChallenge(state, renderRuntime, runChecks);
   setupButtons(state, runChecks, setStatus);
   setupCollectionToggle();

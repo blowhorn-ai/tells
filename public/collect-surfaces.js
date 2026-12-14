@@ -2,6 +2,7 @@ import { copyPlain, promiseWithTimeout, safeAsync, sha256 } from "./utils.js";
 import { buildPerformanceMemorySurface } from "./performance-memory.js";
 import { collectExtensions } from "./collect-extensions.js";
 import { pushGeometry, readGeometry } from "./infobar-band.js";
+import { classifySideChrome, collectTakeoverOverlay } from "./takeover-overlay.js";
 
 const EME_KEY_SYSTEMS = [
   ["Widevine", "com.widevine.alpha"],
@@ -14,6 +15,7 @@ const EME_KEY_SYSTEMS = [
 ];
 
 export async function collectSurfaceIndicators(state) {
+  const windowGeometry = collectWindowGeometry(state);
   const [encryptedMedia, speechSynthesis, extensions] = await Promise.all([
     collectEncryptedMediaSupport(),
     collectSpeechSynthesisVoices(),
@@ -23,7 +25,10 @@ export async function collectSurfaceIndicators(state) {
   return {
     document: collectDocumentStatus(),
     devtools: collectDevtoolsHeuristic(),
-    windowGeometry: collectWindowGeometry(state),
+    windowGeometry,
+    takeoverOverlay: collectOverlaySurface(state),
+    // Display-only side-chrome width gap (side panel, docked DevTools or zoom). Never scored.
+    sideChrome: classifySideChrome(windowGeometry.samples),
     performance: buildPerformanceMemorySurface(state),
     resourceTiming: collectResourceTimingSurface(),
     encryptedMedia,
@@ -67,6 +72,12 @@ function collectWindowGeometry(state) {
   const t = state?.startedAt === undefined ? 0 : Math.round(performance.now() - state.startedAt);
   pushGeometry(probe, readGeometry(window, t));
   return probe;
+}
+
+// Foreign full-viewport overlay evidence, judged against the markup at boot.
+function collectOverlaySurface(state) {
+  const t = state?.startedAt === undefined ? null : Math.round(performance.now() - state.startedAt);
+  return collectTakeoverOverlay(state?.overlay, document, window, t);
 }
 
 function collectResourceTimingSurface() {

@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Catalog version 1.0.8 of the Blowhorn Tells check catalog: the checks and scored reasons already shipping, and the releases they belong to.">
+  <meta name="description" content="Catalog version 1.0.9 of the Blowhorn Tells check catalog: the checks and scored reasons already shipping, and the releases they belong to.">
   <meta name="theme-color" content="#1E2117" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <title>Check catalog changelog | Blowhorn Tells</title>
@@ -51,6 +51,23 @@
       version of that file. It records the checks that already ship. It does not add any.</p>
 
     <section class="panel card card-dispatch">
+      <h2>1.0.9</h2>
+      <p>Remote-control tells now reads foreign full-viewport overlays (#135).
+        <code>takeover_overlay</code> scores 12 points, medium, when a fixed host element that
+        is not part of this page's own markup at boot covers at least 90 percent of the viewport
+        each way and blocks the hit test at the viewport center, as a remote-control
+        take-control layer does. A clean page passes, and a consumer extension such as a
+        password manager does not fail on its own: its icons and menus never cover the viewport,
+        and an extension-scheme URL in the tree is extra evidence only, with the extension id
+        not collected. Fingerprint surfaces now shows the side-chrome width gap a docked side
+        panel, docked DevTools or page zoom leaves; it is displayed only and never scored, so a
+        DevTools-open session is not called a bot. The debugger infobar from
+        <code>chrome.debugger</code> attach stays with <code>infobar_band</code> and
+        <code>infobar_appeared</code> from #134. The reason's <code>since</code> stays
+        <code>master</code> until the next release.</p>
+    </section>
+
+    <section class="panel card card-plain">
       <h2>1.0.8</h2>
       <p>Remote-control tells now reads the window and page sizes when the page loads and on every
         resize. <code>infobar_band</code> notes a page that is one Chrome infobar shorter than the

@@ -1,5 +1,6 @@
 import { BEHAVIOR_RECENT_EVENT_LIMIT, scoreBehavior, summarizePointerMoves } from "./behavior-score.js";
 import { pushGeometry, readGeometry } from "./infobar-band.js";
+import { createOverlayProbe, observeOverlayProbe } from "./takeover-overlay.js";
 import { collectPerformanceMemorySnapshot, buildPerformanceMemorySurface } from "./performance-memory.js";
 import { standardDeviation } from "./utils.js";
 
@@ -303,6 +304,17 @@ export function setupSensorProbe(state) {
       interval: roundSensorValue(event.interval)
     });
   }, { passive: true });
+}
+
+// The page's own markup at boot is the baseline a foreign full-viewport overlay is judged
+// against, and new top-level hosts are watched while the visit runs.
+export function setupOverlayProbe(state) {
+  state.overlay = observeOverlayProbe(
+    createOverlayProbe(document),
+    document,
+    window,
+    () => Math.round(performance.now() - state.startedAt)
+  );
 }
 
 // Window and page sizes at load and on every resize, so a Chrome infobar that comes or goes is on record.
