@@ -42,6 +42,17 @@ curl https://tells.blowhorn.ai/api/check
 
 [/methodology/](https://tells.blowhorn.ai/methodology/) explains the 0-100 score, the pass, warning, and fail verdict, and which version a number belongs to. Scoring happens on the server. `schema_version` is on the success bodies above. The check catalog's `catalog_version` and [/checks/changelog/](https://tells.blowhorn.ai/checks/changelog/) name the checks. Scores are only comparable across the same `schema_version`, and across the same catalog when you cite a check.
 
+The penalty weights and the 75/45 verdict thresholds are checked against a labelled set (#117): the 39 redacted automation captures in `tests/e2e/fixtures/captures/` as bots, and the 5 known-good browser reports in `tests/e2e/fixtures/known-good-browsers.js` as humans. `pnpm calibrate:labelled` assembles that set (`scripts/labelled-set.mjs`) and scores it (`scripts/calibrate.mjs`), and `tests/labelled-set.test.js` pins the numbers below in the unit suite CI already runs, so a weight or threshold change has to update this table in the same change. The human rows are constructed reports, not real captures, so the false-alarm line only says the constructed corpus still passes. IP intelligence and Cloudflare bot management score nothing in this run; the fixtures carry no IP.
+
+| Labelled set, 2026-12-15 | Result |
+| --- | --- |
+| Bot recall (flagged suspicious or likely_bot) | 26/39, 66.7% (95% interval 51.0% to 79.4%) |
+| Human false alarms | 0/5, 0.0% (95% interval 0.0% to 43.4%) |
+| Bots not flagged | nodriver 3/3, patchright-headed 3/3, stagehand 3/3, undetected-chromedriver 3/3, camoufox 1/3 |
+| Score threshold sweep | recall 61.5% at 50-75, 66.7% at 80-85, 97.4% at 90, false alarms 0% throughout on the constructed humans |
+
+No weight or threshold changes on this table: the bot side is real but small, and the human side is 5 constructed reports, so a threshold raised toward 90 would be fitted to reports built to score 100. The follow-up that unlocks a threshold change is real human captures (the #105 human baseline and privacy-browser captures) in the manifest, where the builder picks them up automatically.
+
 ## Compare two saved reports
 
 Open [/compare/](https://tells.blowhorn.ai/compare/) and paste or drop two files from Download JSON. The diff runs in the browser: verdict label, score and reasons, each check row's status and summary, and the flag groups the result page shows. Nothing is posted and nothing is stored. If `schema_version` is missing or the two versions differ, the page warns that scores are only comparable across the same version, and still diffs overlapping fields. A file that is not a Tells report is named as such. IP addresses, WebRTC candidates, history length, extension probe results, fingerprint hashes, GPU vendor and renderer, and font lists are omitted even when an older download still has them.

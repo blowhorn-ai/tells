@@ -2,6 +2,7 @@
 //
 // Usage: node scripts/calibrate.mjs labelled.ndjson [--json]
 //        node scripts/calibrate.mjs labelled.ndjson --interaction [--json]
+//        node scripts/labelled-set.mjs | node scripts/calibrate.mjs -   (the repo set, #117)
 //
 // Each line of the input is {"label": "human" | "bot", "report": <the report object scoreReport reads>}
 // with an optional "source" (for example "browser-use", "stock-chrome") used for the per-source table.
@@ -273,7 +274,7 @@ if (process.argv[1] && process.argv[1].endsWith("calibrate.mjs")) {
     console.error("Usage: node scripts/calibrate.mjs labelled.ndjson [--interaction] [--json]");
     process.exit(2);
   }
-  const rows = parseNdjson(readFileSync(file, "utf8"));
+  const rows = parseNdjson(readFileSync(file === "-" ? 0 : file, "utf8"));
   if (process.argv.includes("--interaction")) {
     const calibration = deriveInteractionThresholds(rows, { source: file });
     const verdictCounts = verdictCountsBeforeAfter(rows, calibration);
