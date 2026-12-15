@@ -42,7 +42,8 @@
     "test:e2e": "playwright test",
     "test:all": "pnpm check && pnpm test && pnpm test:e2e",
     "contrast": "node scripts/contrast.mjs",
-    "calibrate": "node scripts/calibrate.mjs"
+    "calibrate": "node scripts/calibrate.mjs",
+    "calibrate:labelled": "node scripts/labelled-set.mjs | node scripts/calibrate.mjs -"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",

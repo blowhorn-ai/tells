@@ -148,7 +148,9 @@ export const HEADER_REASON_IDS = Object.freeze([
   "library_user_agent"
 ]);
 
-function analyzeHeaders(headers, ua) {
+// Exported for scripts/labelled-set.mjs, which rebuilds the server side of a fixture
+// report offline so calibration scores it the way the Worker would.
+export function analyzeHeaders(headers, ua) {
   const reasons = [];
   const lowerUa = ua.toLowerCase();
   const hasSecChUa = Boolean(headers["sec-ch-ua"]);
