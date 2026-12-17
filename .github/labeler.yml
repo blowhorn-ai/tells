@@ -24,3 +24,15 @@ component/api:
     - "schemas/**"
     - "migrations/**"
     - "wrangler.json"
+component/cli:
+- changed-files:
+  - any-glob-to-any-file:
+    - "bin/**"
+area/devops:
+- changed-files:
+  - any-glob-to-any-file:
+    - "scripts/**"
+area/release:
+- changed-files:
+  - any-glob-to-any-file:
+    - "packaging/**"
