@@ -55,7 +55,7 @@ Or you may configure your IDE, for example, Visual Studio Code to automatically 
 
 ## <a name="no-ai-attribution">No AI Attribution</a>
 
-Commits, pull requests, issues and comments must not carry AI attribution (co-author trailers naming an AI assistant, "generated with" footers, or session links); for Claude Code sessions, local and cloud, this is enforced by `.claude/hooks/no-ai-attribution.sh` and the `attribution` keys in `.claude/settings.json`.
+Commits, pull requests, issues and comments must not carry AI attribution (co-author trailers naming an AI assistant, "generated with" footers, or session links); for Claude Code sessions, local and cloud, this is enforced by `.claude/hooks/no-ai-attribution.sh` and the `attribution` keys in `.claude/settings.json`. The hook checks only that text: files may mention or link to any vendor.
 
 ## <a name="contributing-docs">Documentation Contribution Flow</a>
 Please contribute! Layer5 documentation uses Jekyll and GitHub Pages to host docs sites. Learn more about [Layer5's documentation framework](https://docs.google.com/document/d/17guuaxb0xsfutBCzyj2CT6OZiFnMu9w4PzoILXhRXSo/edit?usp=sharing). The process of contributing follows this flow:
