@@ -48,4 +48,4 @@ The source of these files is [`packaging/homebrew-tap/`](https://github.com/blow
 
 ## Contributing
 
-Commits, pull requests and comments in this repo carry no AI attribution; for Claude Code sessions, local and cloud, `.claude/hooks/no-ai-attribution.sh` and the `attribution` keys in `.claude/settings.json` enforce this.
+Commits, pull requests and comments in this repo carry no AI attribution; for Claude Code sessions, local and cloud, `.claude/hooks/no-ai-attribution.sh` and the `attribution` keys in `.claude/settings.json` enforce this. The hook checks only that text: files may mention or link to any vendor.
