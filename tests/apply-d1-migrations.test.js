@@ -1,6 +1,5 @@
-// Intent: the deploy applies the D1 migration for shared results once, before the Worker is deployed, and only
-// when exactly the expected migration is pending. A failed list or apply, or any other pending name, must stop
-// the deploy. The listings are real `wrangler d1 migrations list` output.
+// Intent: the deploy applies the pending D1 migrations once, before the Worker is deployed, and only the ones
+// listed in EXPECTED_PENDING. A failed list or apply, or any pending name outside that list, must stop the deploy. The listings are real `wrangler d1 migrations list` output.
 import { describe, expect, it } from "vitest";
 import { DATABASE, EXPECTED_PENDING, decide, pendingMigrations, run } from "../scripts/apply-d1-migrations.mjs";
 

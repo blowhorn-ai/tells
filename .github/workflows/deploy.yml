@@ -38,8 +38,8 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium && pnpm check && pnpm test && pnpm test:e2e
         env:
           CI: 'true'
-      # Stops the job, so nothing deploys, if the list or the apply fails or any migration other than the
-      # expected one is pending (see EXPECTED_PENDING in the script).
+      # Stops the job, so nothing deploys, if the list or the apply fails or any pending migration is not
+      # listed in EXPECTED_PENDING in the script.
       - name: Apply expected D1 migrations
         if: env.HAS_CLOUDFLARE == 'true'
         run: node scripts/apply-d1-migrations.mjs --remote
