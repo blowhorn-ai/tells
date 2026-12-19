@@ -137,6 +137,11 @@ node bin/tells.js</code></pre>
           A high severity finding caps the classification at <code>suspicious</code>,
           whatever the score.
           <code>verdict.risk</code> is the same bands as low, medium, high.</li>
+        <li><code>verdict.one_line</code> is one sentence to quote, such as
+          <code>Looks human: 96/100, no signals flagged; 6 of 6 evidence checks ran.</code> It lists
+          any evidence check that did not run, and it only says "no signals flagged" without
+          qualification when every check ran. Read <code>verdict.coverage</code> for the same facts
+          as data.</li>
         <li><code>verdict.reasons</code> is the evidence: one entry per finding, each with an
           <code>id</code>, a <code>severity</code> of high, medium or low, a plain-words
           <code>message</code>, and the readings it came from.</li>
@@ -191,7 +196,7 @@ node bin/tells.js</code></pre>
         <a href="/checks/platforms/">platform guide</a> maps the checks to the platforms
         where each one matters. The machine-readable catalog of those checks is
         <a href="https://github.com/blowhorn-ai/tells/blob/master/schemas/check-catalog.json"><code>schemas/check-catalog.json</code></a>,
-        catalog version 1.0.9. The <a href="/checks/changelog/">changelog</a> records that version.</p>
+        catalog version 1.1.0. The <a href="/checks/changelog/">changelog</a> records that version.</p>
     </section>
   </main>
 

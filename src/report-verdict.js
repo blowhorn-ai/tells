@@ -9,7 +9,9 @@ import { evaluateInteractionChecks, INTERACTION_CALIBRATED, INTERACTION_CHECK_ID
 import { doNotTrackState, thirdPartyCookieStatus } from "../public/tracker-blocking.js";
 import { getSuspiciousProxyHeaders } from "./proxy-headers.js";
 import { HEADER_REASON_IDS } from "./server-signals.js";
+import { DNS_RESOLVER_STATUSES } from "../public/dns-resolver-status.js";
 import { sameTimezone } from "./timezone.js";
+import { reasonHeadline } from "../public/checks-view-model.js";
 import {
   collectClientHintHighEntropyMismatches,
   collectLocaleRegions,
@@ -91,6 +93,7 @@ export const REASON_IDS = Object.freeze([
   "third_party_cookies_blocked",
   "do_not_track_on",
   "webrtc_public_ip_mismatch",
+  "dns_resolver_country_mismatch",
   "browser_edge_latency_gap",
   "performance_memory_anomaly",
   "behavior_score_low",
@@ -259,6 +262,7 @@ export function assessCoverage(report, behavior, interaction) {
     ip_intelligence: Boolean(server.ipIntel?.normalized),
     managed_bot_score: server.cloudflareBotManagement?.available === true,
     webrtc: Array.isArray(client.network?.webrtc?.publicIps),
+    dns_resolver: DNS_RESOLVER_STATUSES.includes(client.consistency?.dnsResolver?.status),
     behavior: Boolean(client.behavior) && behavior != null && !isNoInputRun(behavior.summary),
     interaction_challenge: interaction?.task?.completed === true
   };
@@ -266,6 +270,7 @@ export function assessCoverage(report, behavior, interaction) {
   const unchecked = Object.keys(checks).filter((id) => !checks[id]);
   // Behavior and the interaction challenge are the evidence a person produces; without either,
   // a clean verdict is a statement about headers and fingerprints only.
+  // The thresholds predate the DNS reading, so a report that lacks it keeps the level it had.
   const level = checked.length >= 4 ? "high" : checked.length >= 2 ? "medium" : "low";
   return { level, checked, unchecked };
 }
@@ -430,6 +435,11 @@ export function scoreReport(
   if (network.webrtc?.publicIpLeakDifferentFromServer === true) {
     penalize(25, "webrtc_public_ip_mismatch", "high", "WebRTC exposed a public IP different from the HTTP request IP.", network.webrtc);
   }
+  // Warn-only: a resolver in another country is a finding to show, not yet a tell to score, until real human
+  // runs have shown how often a clean browser trips it. Zero points keeps it out of the tell counts.
+  if (consistency.dnsResolverMismatch) {
+    penalize(0, "dns_resolver_country_mismatch", "low", "The DNS resolver that answered the browser is in a different country than the request IP.", consistency.dnsResolverMismatch);
+  }
   if (network.ping?.medianMs != null && server.cf?.clientTcpRtt != null) {
     const browserPing = Number(network.ping.medianMs);
     const cfTcp = Number(server.cf.clientTcpRtt);
@@ -490,7 +500,38 @@ export function scoreReport(
   }
   const risk = classification === "likely_human" ? "low" : classification === "suspicious" ? "medium" : "high";
 
-  return { score, classification, classification_rule: classificationRule, risk, coverage: assessCoverage(report, behavior, interaction), reasons, ...(categoryCaps.length ? { category_caps: categoryCaps } : {}) };
+  const coverage = assessCoverage(report, behavior, interaction);
+  return { score, classification, classification_rule: classificationRule, risk, one_line: verdictLine({ score, classification, coverage, reasons }), coverage, reasons, ...(categoryCaps.length ? { category_caps: categoryCaps } : {}) };
+}
+
+const LINE_WORD = { likely_human: "Looks human", suspicious: "Hard to tell", likely_bot: "Looks like a bot" };
+const COVERAGE_NAME = {
+  ip_intelligence: "IP reputation",
+  managed_bot_score: "Cloudflare bot score",
+  webrtc: "WebRTC",
+  dns_resolver: "DNS resolver",
+  behavior: "pointer and key input",
+  interaction_challenge: "interaction challenge"
+};
+const SEVERITY_ORDER = { high: 3, medium: 2, low: 1 };
+const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+
+// A sentence short enough to quote. It states the verdict word and score, how many of the evidence checks ran,
+// the checks that did not (never read as clean) and the findings that fired, and it names nothing the report
+// does not hold. "No signals flagged" is only said when every evidence check ran.
+export function verdictLine({ score, classification, coverage, reasons }) {
+  const word = LINE_WORD[classification] || "Not scored";
+  const ran = coverage.checked.length;
+  const total = ran + coverage.unchecked.length;
+  const missing = coverage.unchecked.map((id) => COVERAGE_NAME[id] || id);
+  const top = [...reasons].sort((a, b) => (SEVERITY_ORDER[b.severity] || 0) - (SEVERITY_ORDER[a.severity] || 0) || b.points - a.points)[0];
+  const found = reasons.length
+    ? `${plural(reasons.length, "signal")} flagged, led by "${reasonHeadline(top.id)}"`
+    : missing.length
+      ? "no signals flagged by the checks that ran"
+      : "no signals flagged";
+  const evidence = `${ran} of ${plural(total, "evidence check")} ran${missing.length ? ` (not run: ${missing.join(", ")})` : ""}`;
+  return `${word}: ${score}/100, ${found}; ${evidence}.`;
 }
 
 // A run long enough to have shown input, with zero input events observed. This is the same

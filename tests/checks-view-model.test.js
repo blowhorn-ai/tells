@@ -444,6 +444,8 @@ describe("verdict card fields", () => {
         recentEvents: [{ type: "keydown", t: 50 }]
       }
     });
+    // A resolver in another country than the request, as the Worker derives it from the page's reading.
+    score({ userAgent: "x" }, { consistency: { dnsResolverMismatch: { status: "different_country", resolverCountry: "DE", exitCountry: "US" } } });
     // A Mac Chrome page one infobar short at load, then a bar that opens during the visit.
     score({ userAgent: "x" }, {
       browser: { userAgent: "Mozilla/5.0 Chrome/158.0", userAgentData: { brands: [{ brand: "Google Chrome", version: "158" }], platform: "macOS", mobile: false } },

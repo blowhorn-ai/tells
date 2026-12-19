@@ -1,5 +1,6 @@
 import { buildExtensionInsights, extensionMethodLabel } from "./extension-insights.js";
 import { STABILITY_SURFACES } from "./fingerprint-stability.js";
+import { DNS_RESOLVER_STATUSES } from "./dns-resolver-status.js";
 import { INTERACTION_CHECK_IDS } from "./interaction-checks.js";
 import { buildWebRtcComparison, buildWorkerConsistencyRows } from "./report-view-model.js";
 import { doNotTrackState, thirdPartyCookieStatus } from "./tracker-blocking.js";
@@ -12,6 +13,14 @@ export const CHECK_STATUS = {
   warn: { symbol: "!", label: "Warning" },
   fail: { symbol: "✕", label: "Fail" },
   na: { symbol: "–", label: "Not available" }
+};
+
+// What each server-derived resolver status reads as, for the row's details. The statuses live in src/dns-resolver.js.
+const DNS_STATUS_TEXT = {
+  same_address: "resolver is the request address",
+  same_country: "resolver in the request's country",
+  public_resolver: "public DNS service",
+  different_country: "resolver in another country"
 };
 
 export const CHECKS = [
@@ -236,6 +245,25 @@ export const CHECKS = [
     observe: (report) => buildWebRtcComparison(report).Status
   },
   {
+    name: "DNS resolver",
+    group: "fingerprint",
+    pass: "DNS resolver agrees with the request",
+    slug: "dns-resolver",
+    reasons: ["dns_resolver_country_mismatch"],
+    available: ({ client }) => DNS_RESOLVER_STATUSES.includes(client?.consistency?.dnsResolver?.status),
+    unavailable: ({ client }) => client?.network?.dnsResolver?.error
+      ? na("resolver lookup failed", "DNS resolver could not be read")
+      : na("no resolver reading", "No DNS resolver reading in this run"),
+    observe: ({ client }) => {
+      const dns = client?.consistency?.dnsResolver;
+      return join([
+        DNS_STATUS_TEXT[dns?.status],
+        dns?.resolverCountry ? `resolver in ${dns.resolverCountry}` : null,
+        dns?.exitCountry ? `request from ${dns.exitCountry}` : null
+      ]);
+    }
+  },
+  {
     name: "Latency",
     group: "fingerprint",
     pass: "Round-trip times look ordinary",
@@ -442,6 +470,7 @@ export const REASON_PLAIN = {
   third_party_cookies_blocked: "Third-party cookies blocked, as privacy settings do",
   do_not_track_on: "Do Not Track is on",
   webrtc_public_ip_mismatch: "WebRTC address differs from the request",
+  dns_resolver_country_mismatch: "DNS resolver is in another country than the request",
   browser_edge_latency_gap: "Timing disagrees with the connection",
   performance_memory_anomaly: "Heap readings look impossible",
   behavior_score_low: "Pointer and key input look automated",
@@ -507,6 +536,7 @@ const CHECK_CONCERN = {
   "Performance memory pings": "Heap readings look impossible",
   "Worker consistency": "Browser contexts disagree",
   "WebRTC network clues": "WebRTC address differs from the request",
+  "DNS resolver": "DNS resolver is in another country than the request",
   "Latency": "Timing disagrees with the connection",
   "Remote-control tells": "Remote-control tells found",
   "Behavioural classification": "Pointer and key input look automated",

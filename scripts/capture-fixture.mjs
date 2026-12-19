@@ -32,7 +32,9 @@ const SERVER_CONSISTENCY_KEYS = [
   "userAgentDataHighEntropyMismatch",
   "mobileTouchMismatch",
   "timezoneMismatch",
-  "localeCountryMismatch"
+  "localeCountryMismatch",
+  "dnsResolver",
+  "dnsResolverMismatch"
 ];
 
 // WebRTC keeps only whether it ran. Candidates and addresses identify the visitor.
@@ -76,6 +78,9 @@ export function redactClient(original) {
   remove(client.surfaces, "extensions", "client.surfaces.extensions");
   remove(client.consistency, "webrtcPublicIps", "client.consistency.webrtcPublicIps");
   for (const key of SERVER_CONSISTENCY_KEYS) remove(client.consistency, key, `client.consistency.${key}`);
+
+  // The resolver address names the visitor's network, so none of the reading is kept.
+  remove(client.network, "dnsResolver", "client.network.dnsResolver");
 
   const webrtc = client.network?.webrtc;
   if (isObject(webrtc)) {

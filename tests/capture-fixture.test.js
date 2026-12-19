@@ -4,6 +4,7 @@ import {
   addToManifest,
   buildManifestEntry,
   compileManifestValidator,
+  redactClient,
   redactReport
 } from "../scripts/capture-fixture.mjs";
 import worker from "../src/worker.js";
@@ -13,6 +14,7 @@ import { createWorkerEnv } from "./worker-env.js";
 
 const IP = "203.0.113.7";
 const LAN_IP = "192.168.1.20";
+const RESOLVER_IP = "198.51.100.7";
 const chrome = knownGoodBrowserReports[0];
 const validateManifest = compileManifestValidator();
 
@@ -55,9 +57,14 @@ function downloadedReport() {
     },
     network: {
       ...chrome.client.network,
-      webrtc: { supported: true, candidates: [{ address: IP, type: "srflx" }], publicIps: [IP], privateIps: [LAN_IP], mdnsHosts: [] }
+      webrtc: { supported: true, candidates: [{ address: IP, type: "srflx" }], publicIps: [IP], privateIps: [LAN_IP], mdnsHosts: [] },
+      dnsResolver: { supported: true, resolverIp: RESOLVER_IP, label: "Germany - Example Telecom" }
     },
-    consistency: { webrtcPublicIps: [IP] }
+    consistency: {
+      webrtcPublicIps: [IP],
+      dnsResolver: { status: "different_country", resolverIp: RESOLVER_IP, resolverCountry: "DE", exitCountry: "US" },
+      dnsResolverMismatch: { status: "different_country", resolverIp: RESOLVER_IP }
+    }
   });
 }
 
@@ -97,21 +104,40 @@ describe("capture fixture redaction", () => {
     expect(fixture.client.browser).not.toHaveProperty("historyLength");
     expect(fixture.client.surfaces).not.toHaveProperty("extensions");
     expect(fixture.client.network.webrtc).toEqual({ supported: true });
+    expect(fixture.client.network).not.toHaveProperty("dnsResolver");
     expect(fixture.client.consistency).toEqual({});
     expect(fixture.client.page).toEqual({ url: "https://tells.blowhorn.ai/", origin: "https://tells.blowhorn.ai" });
-    for (const secret of [IP, LAN_IP, "utm_source", "news.example", "session=abc", "uBlock"]) {
+    for (const secret of [IP, LAN_IP, RESOLVER_IP, "utm_source", "news.example", "session=abc", "uBlock"]) {
       expect(text).not.toContain(secret);
     }
     expect(redaction.removedFields).toEqual(expect.arrayContaining([
       "client.browser.historyLength",
       "client.surfaces.extensions",
       "client.consistency.webrtcPublicIps",
+      "client.network.dnsResolver",
       "client.network.webrtc.publicIps",
       "client.network.webrtc.serverIp",
       "client.page.referrer",
       "client.page.url query and fragment"
     ]));
     expect(report.client.browser.historyLength).toBe(7);
+  });
+
+  it("drops the DNS resolver reading and the Worker's verdict on it, which name the visitor's network", () => {
+    const { client, removedFields } = redactClient({
+      network: { dnsResolver: { supported: true, resolverIp: RESOLVER_IP, label: "Germany - Example Telecom" } },
+      consistency: {
+        dnsResolver: { status: "different_country", resolverIp: RESOLVER_IP },
+        dnsResolverMismatch: { status: "different_country", resolverIp: RESOLVER_IP }
+      }
+    });
+
+    expect(client).toEqual({ network: {}, consistency: {} });
+    expect(removedFields).toEqual(expect.arrayContaining([
+      "client.network.dnsResolver",
+      "client.consistency.dnsResolver",
+      "client.consistency.dnsResolverMismatch"
+    ]));
   });
 
   it("leaves the readings the verdict uses alone and scores the same", async () => {

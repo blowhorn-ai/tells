@@ -48,7 +48,7 @@
     <p class="lede">Each check has a page here: what it reads, how Pass, Warning, Fail and Not available are decided, and the points a finding subtracts.
       The same list is the machine-readable catalog
       <a href="https://github.com/blowhorn-ai/tells/blob/master/schemas/check-catalog.json"><code>schemas/check-catalog.json</code></a>,
-      catalog version 1.0.9. <a href="/checks/changelog/">Changelog</a>.</p>
+      catalog version 1.1.0. <a href="/checks/changelog/">Changelog</a>.</p>
     <section class="panel card card-field">
       <h2>How a result is decided</h2>
       <p>Every check ends in one of four states. <strong>Pass</strong>: the readings were
@@ -92,6 +92,7 @@
           <li><a href="/checks/performance-memory/"><strong>Performance memory pings</strong></a>: Every sample is physically plausible.</li>
           <li><a href="/checks/worker-consistency/"><strong>Worker consistency</strong></a>: Every context that answered agrees.</li>
           <li><a href="/checks/webrtc-clues/"><strong>WebRTC network clues</strong></a>: WebRTC's public addresses agree with the request, or it exposed only local addresses.</li>
+          <li><a href="/checks/dns-resolver/"><strong>DNS resolver</strong></a>: The resolver is the request address, is in the request's country, or belongs to a public DNS service such as Google, Cloudflare or Quad9, whose servers often sit in another country.</li>
           <li><a href="/checks/latency/"><strong>Latency</strong></a>: The two clocks roughly agree.</li>
       </ul>
     </section>
