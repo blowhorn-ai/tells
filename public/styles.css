@@ -587,6 +587,13 @@ h3 {
   line-height: 1;
 }
 
+.verdict-quote {
+  margin: -4px 0 14px;
+  color: var(--ink);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
 .verdict-of {
   color: var(--ink-muted);
   font-size: 1rem;

@@ -2,8 +2,8 @@ import { parseIceCandidate, sleep, unique } from "./utils.js";
 import { collectPerformanceMemorySnapshot } from "./performance-memory.js";
 
 export async function collectNetwork(state) {
-  const [ping, webrtc] = await Promise.all([collectPing(state), collectWebRtcLeak()]);
-  return { ping, webrtc, connection: collectConnectionInfo() };
+  const [ping, webrtc, dnsResolver] = await Promise.all([collectPing(state), collectWebRtcLeak(), collectDnsResolver()]);
+  return { ping, webrtc, dnsResolver, connection: collectConnectionInfo() };
 }
 
 async function collectPing(state) {
@@ -68,6 +68,21 @@ async function collectWebRtcLeak() {
   const privateIps = unique(parsed.filter((item) => item.isPrivate).map((item) => item.address));
   const mdnsHosts = unique(parsed.filter((item) => item.isMdns).map((item) => item.address));
   return { supported: true, candidates: parsed, publicIps, privateIps, mdnsHosts };
+}
+
+// Asks a public service that answers from its own authoritative DNS server which resolver looked up a one-off
+// name for this browser. The service sees the visitor's IP address, as any site the browser opens does; the page
+// footer and README say so. A failure reads as "not checked", never as a clean result.
+async function collectDnsResolver() {
+  try {
+    const res = await fetch("https://edns.ip-api.com/json", { cache: "no-store", signal: AbortSignal.timeout(5000) });
+    const data = await res.json();
+    const resolverIp = data?.dns?.ip;
+    if (typeof resolverIp !== "string" || !resolverIp) return { supported: true, error: "The service named no resolver." };
+    return { supported: true, resolverIp, label: typeof data.dns.geo === "string" ? data.dns.geo.slice(0, 120) : null };
+  } catch (error) {
+    return { supported: true, error: String(error && error.message ? error.message : error) };
+  }
 }
 
 function collectConnectionInfo() {

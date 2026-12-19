@@ -23,6 +23,7 @@ import {
   withDerivedFingerprintStability,
   withValidInteraction
 } from "./report-verdict.js";
+import { withDnsResolverCheck } from "./dns-resolver.js";
 
 // Integer 1 matches schemas/v1/. Bump it only when the report or check schema breaks.
 export const SCHEMA_VERSION = 1;
@@ -31,7 +32,7 @@ export const SCHEMA_VERSION = 1;
 // scored by the Worker and never taken from what the browser claims.
 async function scorePostedReadings(request, env, rawClient) {
   const server = await collectServer(request, env);
-  const scored = enrichClientConsistency(rawClient, server);
+  const scored = await withDnsResolverCheck(enrichClientConsistency(rawClient, server), server, env);
   const interaction = deriveInteraction(scored?.interaction);
   const interactionCompleted = interaction?.task?.completed === true;
   const behavior = deriveBehavior(scored?.behavior, interactionCompleted);

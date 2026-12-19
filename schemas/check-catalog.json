@@ -1,5 +1,5 @@
 {
-  "catalog_version": "1.0.9",
+  "catalog_version": "1.1.0",
   "checks": [
     {
       "id": "request-profile",
@@ -599,6 +599,34 @@
       ],
       "slug": "webrtc-clues",
       "page": "/checks/webrtc-clues/"
+    },
+    {
+      "id": "dns-resolver",
+      "name": "DNS resolver",
+      "group": "fingerprint",
+      "since": "master",
+      "note": "Added by the DNS leak work (tells#102, roadmap blowhorn#1501). Warn-only until real human runs have calibrated it: the reason scores 0 points.",
+      "reads": [
+        "The DNS resolver that looked up a one-off name for this browser, asked of a public service (edns.ip-api.com) that answers from its own DNS server. This reads the resolver address; it does not scan for leaks around a VPN client.",
+        "The country of that resolver, looked up by the Worker with the same IP-intelligence provider as the request address, and the request's own country"
+      ],
+      "rules": {
+        "pass": "The resolver is the request address, is in the request's country, or belongs to a public DNS service such as Google, Cloudflare or Quad9, whose servers often sit in another country.",
+        "warn": "The resolver is in a different country than the request IP: a VPN or proxy carried the traffic while the DNS lookup used the local network, or the machine uses a resolver abroad.",
+        "fail": null,
+        "na": "The browser could not reach the lookup service, a privacy tool blocked it, or the Worker could not place the resolver or the request in a country. That reads as Not available, never as a pass."
+      },
+      "reasons": [
+        {
+          "id": "dns_resolver_country_mismatch",
+          "points": 0,
+          "severity": "low",
+          "since": "master",
+          "note": "Scored at 0 points and severity low, so it warns on the row and in the verdict line but takes nothing off the score. A clean browser behind a corporate or foreign resolver trips it legitimately."
+        }
+      ],
+      "slug": "dns-resolver",
+      "page": "/checks/dns-resolver/"
     },
     {
       "id": "latency",

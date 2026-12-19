@@ -133,6 +133,7 @@ const triggers = {
   }), "performance_memory_anomaly"),
   worker_platform_mismatch: () => reason({}, quietClient({ consistency: { workerPlatformMismatch: { window: "MacIntel", worker: "Linux" } } }), "worker_platform_mismatch"),
   iframe_platform_mismatch: () => reason({}, quietClient({ consistency: { iframePlatformMismatch: { window: "MacIntel", iframe: "Linux" } } }), "iframe_platform_mismatch"),
+  dns_resolver_country_mismatch: () => reason({}, quietClient({ consistency: { dnsResolverMismatch: { status: "different_country", resolverCountry: "DE", exitCountry: "US" } } }), "dns_resolver_country_mismatch"),
   webrtc_public_ip_mismatch: () => reason({}, quietClient({ network: { webrtc: { publicIpLeakDifferentFromServer: true } } }), "webrtc_public_ip_mismatch"),
   browser_edge_latency_gap: () => reason({ cf: { clientTcpRtt: 20 } }, quietClient({ network: { ping: { medianMs: 400 } } }), "browser_edge_latency_gap"),
   automation_globals: () => reason({}, quietClient({ automation: { present: ["__playwright"] } }), "automation_globals"),
