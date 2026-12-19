@@ -694,8 +694,9 @@ h3 {
   gap: 10px;
 }
 
-.actions [hidden] {
-  display: none;
+/* Author display rules (button, flex, block) otherwise beat the hidden attribute. */
+[hidden] {
+  display: none !important;
 }
 
 .share-hint,

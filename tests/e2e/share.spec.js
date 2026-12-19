@@ -2,6 +2,8 @@
 // A link belongs to the result it was made from.
 import { expect, test } from "@playwright/test";
 
+test.use({ locale: "en-US", timezoneId: "UTC" });
+
 test("a share is sent only when Share this report is pressed, then the link and its end date show", async ({ page }) => {
   const shares = [];
   await page.route("**/api/share", async (route) => {
@@ -19,8 +21,7 @@ test("a share is sent only when Share this report is pressed, then the link and 
   await expect(page.locator("#shareBtn")).toBeEnabled();
   await page.locator("#shareBtn").click();
   await expect(page.locator("#shareLink")).toHaveValue("http://127.0.0.1/s/AAAAAAAAAAAAAAAAAAAAAA");
-  const endsAt = await page.evaluate(() => new Date("2027-01-17T12:00:00.000Z").toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }));
-  await expect(page.locator("#shareMessage")).toContainText(endsAt);
+  await expect(page.locator("#shareMessage")).toContainText("Jan 17, 2027, 12:00 PM");
   expect(shares).toHaveLength(1);
   expect(shares[0].share).toBe(true);
   expect(shares[0].client.browser).toBeTruthy();

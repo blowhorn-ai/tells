@@ -8,7 +8,7 @@ import { createWorkerEnv } from "./worker-env.js";
 import { createD1 } from "./d1-sqlite.js";
 import Ajv2020 from "ajv/dist/2020.js";
 import { readFileSync } from "node:fs";
-import { CHECKS, concernSummary } from "../public/checks-view-model.js";
+import { CHECKS } from "../public/checks-view-model.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const T0 = new Date("2026-12-18T12:00:00Z");
@@ -123,7 +123,7 @@ describe("a redacted field never reaches the stored copy or the page", () => {
   it("words a warning without a reason id the way the result page does", () => {
     const page = renderSharePage({ score: 60, classification: "suspicious", schema_version: 1, catalog_version: "1", scored_at: T0.toISOString(), expires_at: T0.toISOString(),
       checks: [{ name: "Worker consistency", status: "warn", reason: null }] });
-    expect(page).toContain(concernSummary("Worker consistency", null));
+    expect(page).toContain("Browser contexts disagree");
     expect(page).not.toContain("Other finding");
   });
 
