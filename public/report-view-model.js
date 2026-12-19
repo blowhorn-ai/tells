@@ -49,8 +49,14 @@ export function buildNetworkIdentitySummary(report) {
     "Edge latency": formatEdgeLatency(report),
     "Managed bot": bot.available ? `score=${bot.score ?? "n/a"} verified=${bool(bot.verifiedBot)} js=${bot.jsDetection?.passed === true ? "passed" : "not passed"}` : "n/a",
     "TLS fingerprint": formatList([bot.ja4, bot.ja3Hash, cf.tlsClientExtensionsSha1].filter(Boolean), "n/a"),
-    "IP intel lookup": ipIntel.enabled ? `${ipIntel.provider || "active"} status=${ipIntel.status ?? "n/a"} ${formatMs(ipIntel.elapsedMs)}` : "disabled"
+    "IP intel lookup": ipIntel.enabled ? `${ipIntel.provider || "active"} status=${ipIntel.status ?? "n/a"} ${formatMs(ipIntel.elapsedMs)}${ipIntelShortfall(ipIntel)}` : "disabled"
   };
+}
+
+// An enabled lookup with no normalized flags did not check the address; the flag rows then read n/a.
+export function ipIntelShortfall(ipIntel) {
+  if (!ipIntel?.enabled || ipIntel.normalized) return "";
+  return ipIntel.error ? ", lookup failed" : ", no flags returned";
 }
 
 export function buildWebRtcComparison(report) {

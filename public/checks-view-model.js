@@ -71,8 +71,12 @@ export const CHECKS = [
     pass: "No VPN, proxy, Tor or spam-list flags",
     slug: "vpn-proxy-tor",
     reasons: ["ip_vpn", "ip_proxy", "ip_tor", "ip_datacenter", "ip_crawler", "ip_abuser", "ip_blacklisted", "ipqs_high_fraud_score"],
-    available: ({ server }) => server.ipIntel?.enabled === true && !server.ipIntel?.error,
-    unavailable: ({ server }) => server.ipIntel?.error ? na("lookup failed", "IP reputation lookup failed") : na("lookup off", "IP reputation lookup is off"),
+    available: ({ server }) => server.ipIntel?.enabled === true && Boolean(server.ipIntel.normalized),
+    unavailable: ({ server }) => {
+      if (server.ipIntel?.error) return na("lookup failed", "IP reputation lookup failed");
+      if (server.ipIntel?.enabled) return na("no flags returned", "IP reputation lookup returned no flags");
+      return na("lookup off", "IP reputation lookup is off");
+    },
     observe: ({ server }) => {
       const flags = server.ipIntel?.normalized || {};
       const raised = [["VPN", flags.isVpn], ["proxy", flags.isProxy], ["Tor", flags.isTor], ["hosting", flags.isDatacenter], ["crawler", flags.isCrawler], ["abuser", flags.isAbuser]]

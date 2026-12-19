@@ -5,7 +5,8 @@ import {
   buildReasonEvidence,
   buildRequestConsistencyRows,
   buildWebRtcComparison,
-  buildWorkerConsistencyRows
+  buildWorkerConsistencyRows,
+  ipIntelShortfall
 } from "./report-view-model.js";
 import { buildCheckRows, buildVerdictGroupLines, CHECK_GROUPS, reasonHeadline, SEVERITY_LABEL } from "./checks-view-model.js";
 import { computeBehavior, interactionCompleted } from "./runtime.js";
@@ -133,7 +134,7 @@ function renderServerSummary(server) {
   };
 
   if (server.ipIntel?.enabled) {
-    summary["IP reputation"] = `${server.ipIntel.provider || "active"} ${server.ipIntel.elapsedMs ? `(${server.ipIntel.elapsedMs} ms)` : ""}`;
+    summary["IP reputation"] = `${server.ipIntel.provider || "active"} ${server.ipIntel.elapsedMs ? `(${server.ipIntel.elapsedMs} ms)` : ""}${ipIntelShortfall(server.ipIntel)}`;
   }
 
   if (cfBot.available) {

@@ -289,6 +289,7 @@
           }
         },
         "ipIntel": {
+          "description": "IP reputation lookup for the request IP. normalized holds the provider's flags only when its answer carried them; normalized is null when the lookup failed (error) or answered without flags (reason), and the lookup then counts as unchecked, never as a clean address.",
           "oneOf": [
             {
               "type": "object",
@@ -312,6 +313,7 @@
               }
             },
             { "$ref": "#/$defs/ipapiIntel" },
+            { "$ref": "#/$defs/ipapiIntelWithoutFlags" },
             { "$ref": "#/$defs/ipinfoIntel" },
             { "$ref": "#/$defs/ipqsIntel" }
           ]
@@ -409,6 +411,21 @@
             "timezone": { "type": ["string", "null"] }
           }
         }
+      }
+    },
+    "ipapiIntelWithoutFlags": {
+      "description": "An ipapi.is answer without its detection flags, such as the anonymous-tier answer to a request without a key. raw keeps what ipapi.is sent; reason says why no flag was read.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "enabled", "status", "elapsedMs", "raw", "reason", "normalized"],
+      "properties": {
+        "provider": { "const": "ipapi.is" },
+        "enabled": { "const": true },
+        "status": { "type": "integer" },
+        "elapsedMs": { "type": "integer", "minimum": 0 },
+        "raw": { "type": "object" },
+        "reason": { "type": "string", "minLength": 1 },
+        "normalized": { "type": "null" }
       }
     },
     "ipinfoIntel": {
