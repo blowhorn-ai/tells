@@ -195,6 +195,8 @@ make test    # syntax check, unit tests, Worker end-to-end tests
 
 Service Worker checks need a secure context; `localhost` counts as one in current browsers.
 
+`src/worker.js` is the Worker's main module, and workerd accepts only handlers (functions or handler objects) as its exports. Put shared constants in their own module, as `src/schema-version.js` holds `SCHEMA_VERSION`; a constant exported from `src/worker.js` stops `wrangler dev` from starting. The other tests and the end-to-end server import `src/worker.js` in Node, which allows any export, so `tests/wrangler-dev.test.js` starts the Worker from `wrangler.json` under local workerd and calls `GET /api/ping`.
+
 `pnpm contrast` prints the WCAG contrast of the pass, warn and fail colours on every surface, in the dark and light themes and inside the dispatch card. `tests/contrast.test.js` holds them to AA (4.5:1 for text, 3:1 for icons and borders), and `tests/e2e/checks-layout.spec.js` measures the rendered verdict, status words, icons, links and dispatch card in both themes. In the light theme, warn text and icons use `--warn-ink`; `--warn` is for borders and the gauge only.
 
 The card variants (`card-paper`, `card-dispatch`, `card-stamp`, `card-field`, `card-plain`) come from the shared stylesheet at `https://blowhorn.ai/assets/brand/cards.css`, which `public/index.html` links rather than copies. The dispatch card is near-black in both themes, so `public/styles.css` gives it the dark token set. The end-to-end tests stub that stylesheet so they never depend on the network.
