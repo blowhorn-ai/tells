@@ -10,9 +10,22 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const config = fileURLToPath(new URL("../wrangler.json", import.meta.url));
 
+// worker.ready resolves once wrangler's proxy listens; bundling and workerd startup finish later, and the first
+// request waits for them (over 10 s on a busy machine). A startup failure leaves that request waiting, so the dev
+// environment's error event ends the wait instead.
+function firstResponse(worker, url) {
+  const startupFailed = new Promise((_, reject) => {
+    worker.raw.once("error", (event) => {
+      reject(event instanceof Error ? event : (event.cause ?? new Error(`${event.source}: ${event.reason}`)));
+    });
+  });
+  return Promise.race([worker.fetch(url), startupFailed]);
+}
+
 describe("wrangler dev with the repository config", () => {
   let worker;
   let persist;
+  let ping;
 
   beforeAll(async () => {
     // Local D1 and R2 state goes to a throwaway folder, so a developer's own .wrangler/state is left alone.
@@ -21,7 +34,7 @@ describe("wrangler dev with the repository config", () => {
       config,
       dev: { server: { hostname: "127.0.0.1", port: 0 }, inspector: false, persist, logLevel: "none" }
     });
-    await worker.ready;
+    ping = await firstResponse(worker, "http://127.0.0.1/api/ping");
   }, 60_000);
 
   afterAll(async () => {
@@ -30,8 +43,7 @@ describe("wrangler dev with the repository config", () => {
   });
 
   it("starts under workerd and answers GET /api/ping", async () => {
-    const response = await worker.fetch("http://127.0.0.1/api/ping");
-    expect(response.status).toBe(200);
-    expect((await response.json()).ok).toBe(true);
+    expect(ping.status).toBe(200);
+    expect((await ping.json()).ok).toBe(true);
   });
 });
