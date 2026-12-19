@@ -83,7 +83,7 @@
       <button id="copyBtn" class="button-secondary" type="button" disabled>Copy JSON</button>
       <button id="downloadBtn" class="button-secondary" type="button" disabled>Download JSON</button>
       <button id="shareBtn" class="button-secondary" type="button" disabled>Share this report</button>
-      <p class="share-hint">Sharing makes a private link to a redacted copy of this result. It works for 30 days and search engines are told to skip it.</p>
+      <p class="share-hint">Sharing makes a private link to a redacted copy of this result. The copy includes check results, such as whether your address looks like a VPN, proxy or Tor address, or whether your time zone or language differs from your IP location. It works for 30 days and search engines are told to skip it.</p>
       <p id="shareOut" class="share-out" role="status" hidden>
         <span id="shareMessage"></span>
         <input id="shareLink" class="share-link" type="text" readonly aria-label="Link to the shared result" hidden>
@@ -341,13 +341,13 @@
             <h2 class="footer-title" id="privacyTitle">What this page sends</h2>
             <ul>
               <li>When this page opens, it runs checks in your browser and sends the readings to this site's server, which scores them and sends the result back.</li>
-              <li>Unless you turn it off below, this site keeps a redacted copy of each report for 90 days so the checks can be reported on later: the score and verdict, which checks fired, your browser and operating system family, your country, and whether the address is a datacenter. It never keeps your IP address, headers, WebRTC addresses, fingerprint values, page address or referrer, and it keeps no logs. Only the Blowhorn team can read the copies.</li>
+              <li>Unless you turn it off below, this site keeps a redacted copy of each report for 90 days (and for up to 7 more days after deletion, as a restorable backup) so the checks can be reported on later: the score and verdict, which checks fired, your browser and operating system family, your country, and whether the address is a datacenter. It never keeps your IP address, headers, WebRTC addresses, fingerprint values, page address or referrer, and it keeps no logs. Only the Blowhorn team can read the copies.</li>
               <li class="collect-setting">
                 <label for="collectToggle"><input type="checkbox" id="collectToggle" checked> Keep a redacted copy of my reports</label>
                 <span id="collectNote" class="collect-note" role="status"></span>
                 <span id="collectTotal" class="collect-note" hidden></span>
               </li>
-              <li>Nothing is shared unless you press "Share this report". Then this site stores a redacted copy of that result (the verdict, the score and each check's result, never your IP address, WebRTC addresses, fingerprint values, graphics card, fonts, history length or extension results) under a private link, and deletes it after 30 days. The link is not listed anywhere and tells search engines not to index it. Anyone you give the link to can open it until it expires.</li>
+              <li>Nothing is shared unless you press "Share this report". Then this site stores a redacted copy of that result (the verdict, the score and each check's result, which can say that your address looks like a VPN, proxy or Tor address or that your time zone or language differs from your IP location, but never your IP address, WebRTC addresses, fingerprint values, graphics card, fonts, history length or extension results) under a private link, and deletes it after 30 days. A deleted copy stays restorable by the site owner for up to 7 more days (Cloudflare D1 Time Travel). The link is not listed anywhere and tells search engines not to index it. Anyone you give the link to can open it until it expires.</li>
               <li>Two outside services see your IP address: the server sends it, and nothing else, to ipapi.is to spot proxies and VPNs, and the WebRTC check asks Google's public STUN server for your address.</li>
               <li>This page carries Google Analytics, the same tag as blowhorn.ai, so Google sees the visit and this page's address. There is no consent banner; this list is the disclosure.</li>
             </ul>
