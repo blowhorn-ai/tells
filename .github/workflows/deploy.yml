@@ -1,8 +1,11 @@
+# Deploys on the same trigger as publish-blowhorn-tells.yml, so each GitHub release ships the
+# Worker and the npm package together. A release run checks out the release tag.
+
 name: Deploy to Cloudflare Workers
 
 on:
-  push:
-    branches: [master]
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
