@@ -31,8 +31,12 @@ describe("what the deploy does with the listing", () => {
     expect(decide(none).action).toBe("none");
   });
 
-  it("refuses when the first two catalog migrations are also pending", () => {
-    expect(decide(fresh)).toMatchObject({ action: "refuse", unexpected: ["0001_reports.sql", "0002_insights.sql"] });
+  it("applies all three when none is recorded, as on the live database whose catalog tables predate the migrations table", () => {
+    expect(decide(fresh)).toMatchObject({ action: "apply", pending: ["0001_reports.sql", "0002_insights.sql", "0003_shared_reports.sql"] });
+  });
+
+  it("refuses an unlisted migration even when the listed ones are pending too", () => {
+    expect(decide(table(["0001_reports.sql", "0004_something.sql"]))).toMatchObject({ action: "refuse", unexpected: ["0004_something.sql"] });
   });
 
   it("refuses a migration nobody listed as expected", () => {
@@ -72,8 +76,8 @@ describe("running it", () => {
   });
 
   it("throws before applying when the pending set is not the expected one", () => {
-    const { calls, wrangler } = record(fresh);
-    expect(() => run(["--remote"], EXPECTED_PENDING, wrangler)).toThrow(/0001_reports.sql, 0002_insights.sql/);
+    const { calls, wrangler } = record(table(["0001_reports.sql", "0005_extra.sql"]));
+    expect(() => run(["--remote"], EXPECTED_PENDING, wrangler)).toThrow(/0005_extra.sql/);
     expect(calls.map((call) => call[0])).toEqual(["list"]);
   });
 
