@@ -765,7 +765,7 @@ export function detectionMatrix(server, client) {
     { name: "Datacenter pattern", status: "checked", notes: "Hosting and provider signals in the connection profile." }
   ];
 
-  if (server?.ipIntel?.enabled) {
+  if (server?.ipIntel?.normalized) {
     rows.push({ name: "VPN / proxy / Tor intelligence", status: "checked", notes: "External reputation and privacy-network signals, including spam-list hits." });
   }
 

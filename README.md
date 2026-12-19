@@ -236,15 +236,17 @@ The Homebrew tap does not need a token from this repo. Its own workflow polls th
 
 ## IP intelligence providers
 
-The default provider is `ipapi.is`, called from the Worker. Anonymous use covers light traffic; for more, set a Worker secret:
+The default provider is `ipapi.is`, called from the Worker. Since 1 September 2026 ipapi.is answers a request without a key with the address's owner and location only, and no detection flags. Tells then reports the VPN / proxy / Tor check as not run and lists `ip_intelligence` under `verdict.coverage.unchecked`; it never reads a missing flag as clean. A free ipapi.is account returns the flags; set its key as a Worker secret:
 
 ```bash
 pnpm wrangler secret put IPAPI_IS_KEY
 ```
 
+A provider that answers with an error, or without one of the flags Tells scores, is reported the same way, as a failed lookup.
+
 | `IP_INTEL_PROVIDER` | Secret | Notes |
 |---|---|---|
-| `ipapi` | optional `IPAPI_IS_KEY` | Default. Returns `is_datacenter`, `is_proxy`, `is_vpn`, `is_tor` |
+| `ipapi` | `IPAPI_IS_KEY` for flags | Default. With a key returns `is_datacenter`, `is_proxy`, `is_vpn`, `is_tor`, `is_abuser`; without one, no flags |
 | `ipinfo` | `IPINFO_TOKEN` | IPinfo privacy endpoint |
 | `ipqs` | `IPQUALITYSCORE_KEY` | IPQualityScore proxy and VPN API |
 | `none` | none | No external IP intelligence |

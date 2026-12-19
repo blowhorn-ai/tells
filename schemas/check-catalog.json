@@ -192,7 +192,7 @@
         "pass": "No flags raised and no spam-list hit.",
         "warn": "The address is hosting space, carries an abuse flag, or is on a spam list: suspicious company, not proof. A spam-list hit is mail-abuse evidence about the address, and shared or reassigned addresses carry other people's listings, so it scores low.",
         "fail": "The address is flagged as Tor, a proxy, a VPN or crawler traffic, or carries a high fraud score. These are the heaviest network penalties in the verdict.",
-        "na": "The lookup was off or failed for this run. A spam-list lookup that could not run (lookup off, a non-IPv4 or private address, or every list query failed) is reported as not checked and scores nothing."
+        "na": "The lookup was off or failed for this run, or the provider answered without its flags, as ipapi.is does for a request without an API key. A missing flag is unknown, not clean. A spam-list lookup that could not run (lookup off, a non-IPv4 or private address, or every list query failed) is reported as not checked and scores nothing."
       },
       "reasons": [
         {

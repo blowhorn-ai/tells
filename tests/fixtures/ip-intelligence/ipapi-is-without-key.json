@@ -1,0 +1,14 @@
+{
+  "ip": "52.95.110.1",
+  "hostname": null,
+  "is_bogon": false,
+  "company": "Amazon Technologies Inc.",
+  "asn": "AS16509 Amazon.com, Inc.",
+  "city": "Seattle",
+  "region": "Washington",
+  "country": "United States",
+  "lat": 47.60431,
+  "lon": -122.32985,
+  "timezone": "America/Los_Angeles",
+  "docs": "https://ipapi.is/free-tier.html?ref=api"
+}

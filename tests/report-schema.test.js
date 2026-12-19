@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020.js";
 import { collectExtensions } from "../public/collect-extensions.js";
@@ -80,6 +80,23 @@ describe("report and check schemas", () => {
     expect(body.schema_version).toBe(SCHEMA_VERSION);
     expect(body.client).toBeUndefined();
     expect(body.detections).toBeUndefined();
+  });
+
+  // ipapi.is answers a request without a key with no detection flags (fixture captured 2026-12-19).
+  it("validates a GET /api/check body whose ipapi.is answer carried no flags", async () => {
+    const answer = readFileSync(new URL("./fixtures/ip-intelligence/ipapi-is-without-key.json", import.meta.url), "utf8");
+    vi.stubGlobal("fetch", async () => new Response(answer, { status: 200, headers: { "content-type": "application/json" } }));
+    try {
+      const response = await worker.fetch(new Request("https://tells.example/api/check", {
+        headers: browserHeaders
+      }), createWorkerEnv({ IP_INTEL_PROVIDER: "ipapi", IP_BLACKLIST_PROVIDER: "none" }), {});
+      const body = await response.json();
+
+      expect(body.server.ipIntel.normalized).toBeNull();
+      expect(explain(validateCheck, body)).toBe("");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("validates a live POST /api/report, including an empty body and managed bot fields", async () => {

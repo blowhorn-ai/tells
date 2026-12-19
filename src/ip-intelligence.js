@@ -19,6 +19,20 @@ export async function lookupIpIntel(ip, userAgent, env, provider) {
   }
 }
 
+// is_crawler is left out: ipapi.is sends false or the crawler's name, never true.
+const IPAPI_IS_FLAGS = ["is_datacenter", "is_proxy", "is_vpn", "is_tor", "is_abuser"];
+const IPINFO_FLAGS = ["vpn", "proxy", "tor", "relay", "hosting"];
+const IPQS_FLAGS = ["proxy", "vpn", "tor", "is_crawler", "recent_abuse"];
+
+function missingFlags(data, names) {
+  return names.filter((name) => typeof data?.[name] !== "boolean");
+}
+
+function assertFlags(provider, data, names) {
+  const missing = missingFlags(data, names);
+  if (missing.length) throw new Error(`${provider} answered without ${missing.join(", ")}.`);
+}
+
 async function lookupIpapiIs(ip, key) {
   const url = new URL("https://api.ipapi.is/");
   url.searchParams.set("q", ip);
@@ -30,6 +44,22 @@ async function lookupIpapiIs(ip, key) {
   const elapsedMs = Date.now() - started;
 
   if (data?.error) throw new Error(`ipapi.is error: ${data.error}`);
+  // Since 1 September 2026 ipapi.is answers a request without a key from its anonymous tier: owner and
+  // location, and none of the detection flags. A missing flag is unknown, not false, so such an answer
+  // reports the lookup as not run instead of as a clean address.
+  if (missingFlags(data, IPAPI_IS_FLAGS).length) {
+    return {
+      provider: "ipapi.is",
+      enabled: true,
+      status: res.status,
+      elapsedMs,
+      raw: data,
+      reason: key
+        ? "ipapi.is answered without its detection flags."
+        : "ipapi.is answers a request without a key with no detection flags; set IPAPI_IS_KEY to read them.",
+      normalized: null
+    };
+  }
 
   return {
     provider: "ipapi.is",
@@ -65,6 +95,9 @@ async function lookupIpinfo(ip, token) {
   const data = await res.json();
   const elapsedMs = Date.now() - started;
 
+  if (data?.error) throw new Error(`ipinfo error: ${data.error.title || data.error.message || data.error}`);
+  assertFlags("ipinfo", data, IPINFO_FLAGS);
+
   return {
     provider: "ipinfo",
     enabled: true,
@@ -97,6 +130,10 @@ async function lookupIpqs(ip, userAgent, key) {
   const data = await res.json();
   const elapsedMs = Date.now() - started;
 
+  // IPQualityScore reports a refused request (a bad key, a spent quota) as HTTP 200 with success false.
+  if (data?.success === false) throw new Error(`IPQualityScore error: ${data.message || "request refused"}`);
+  assertFlags("IPQualityScore", data, IPQS_FLAGS);
+
   return {
     provider: "ipqualityscore",
     enabled: true,
@@ -104,11 +141,11 @@ async function lookupIpqs(ip, userAgent, key) {
     elapsedMs,
     raw: data,
     normalized: {
-      isDatacenter: Boolean(data.hosting),
+      isDatacenter: data.connection_type === "Data Center",
       isProxy: Boolean(data.proxy),
       isVpn: Boolean(data.vpn || data.active_vpn),
       isTor: Boolean(data.tor || data.active_tor),
-      isCrawler: Boolean(data.crawler),
+      isCrawler: Boolean(data.is_crawler),
       isAbuser: Boolean(data.recent_abuse),
       fraudScore: data.fraud_score ?? null,
       providerName: data.ISP || data.organization || null,
