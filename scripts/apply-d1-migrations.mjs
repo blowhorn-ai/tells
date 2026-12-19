@@ -8,7 +8,9 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 export const DATABASE = "blowhorn-tells-reports";
-export const EXPECTED_PENDING = ["0003_shared_reports.sql"];
+// 0001 and 0002 are listed because the live database holds their tables but never recorded them as applied (they were
+// created outside wrangler's migrations table). Both only create what is missing (CREATE ... IF NOT EXISTS), and applying them records them as applied.
+export const EXPECTED_PENDING = ["0001_reports.sql", "0002_insights.sql", "0003_shared_reports.sql"];
 
 export function pendingMigrations(listOutput) {
   return [...new Set(String(listOutput).match(/\b\d{4}_[A-Za-z0-9_-]+\.sql\b/g) || [])];
