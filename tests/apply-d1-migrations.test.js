@@ -79,8 +79,7 @@ describe("running it", () => {
 
   it("lets a failed list or apply stop the deploy by throwing", () => {
     expect(() => run(["--remote"], EXPECTED_PENDING, () => { throw new Error("Authentication error [code: 10000]"); })).toThrow(/Authentication/);
-    let applied = false;
-    const failingApply = (args) => { if (args[0] === "apply") throw new Error("D1 apply failed"); return args[0] === "list" && applied ? none : onlyShared; };
+    const failingApply = (args) => { if (args[0] === "apply") throw new Error("D1 apply failed"); return onlyShared; };
     expect(() => run(["--remote"], EXPECTED_PENDING, failingApply)).toThrow(/apply failed/);
   });
 });
