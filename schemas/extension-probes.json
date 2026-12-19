@@ -1,5 +1,5 @@
 {
-  "catalog_version": "1.0.1",
+  "catalog_version": "1.1.0",
   "probe_timeout_ms": 900,
   "batch_size": 4,
   "max_probes": 32,
@@ -144,6 +144,20 @@
       "source_url": "https://chromewebstore.google.com/detail/nngceckbapebfimnlniiiahkandclblb",
       "last_verified": "2026-11-30",
       "notes": "Resource path taken from the collector that shipped before this catalog."
+    },
+    {
+      "product_id": "blowhorn",
+      "display_name": "Blowhorn",
+      "category": "developer",
+      "store": "chrome",
+      "browser_family": "chromium",
+      "extension_id": "fcflpiagmpcfifgknledeknedfopnapf",
+      "resource_path": "manifest.json",
+      "method": "fetch",
+      "display_only": true,
+      "source_url": "https://chromewebstore.google.com/detail/fcflpiagmpcfifgknledeknedfopnapf",
+      "last_verified": "2026-12-19",
+      "notes": "Blowhorn's own extension, probed so a release check can prove its static files stay unreachable from a page: the manifest lists no web_accessible_resources, so Chrome refuses every load and the probe must read as absent. A hit means the extension exposed a file. The category is the nearest allowed one; a hit is a failure, not a display."
     },
     {
       "product_id": "grammarly",
