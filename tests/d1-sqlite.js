@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 export function createD1() {
   const db = new DatabaseSync(":memory:");
-  for (const file of ["0001_reports.sql", "0002_insights.sql"]) db.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
+  for (const file of ["0001_reports.sql", "0002_insights.sql", "0003_shared_reports.sql"]) db.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
   const stats = { statements: 0, failNext: false };
   const queries = [];
   const statement = (sql, params = []) => (queries.push(sql), {

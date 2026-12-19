@@ -2,6 +2,8 @@ export function createInitialState(clock = performance) {
   return {
     startedAt: clock.now(),
     report: null,
+    // The readings last posted for scoring, kept so a deliberate share can send them again to be re-scored.
+    rawClient: null,
     events: [],
     rafSamples: [],
     performanceSamples: [],

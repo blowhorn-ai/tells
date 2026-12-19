@@ -63,9 +63,10 @@ export async function runChecks(state) {
     const report = await postReport(client);
     if (!isLatest()) return null;
     state.report = report;
+    state.rawClient = client;
     renderReport(state, report);
     renderCrowd(report);
-    for (const id of ["#copyBtn", "#downloadBtn", "#copyRawBtn", "#downloadRawBtn"]) $(id).disabled = false;
+    for (const id of ["#copyBtn", "#downloadBtn", "#shareBtn", "#copyRawBtn", "#downloadRawBtn"]) $(id).disabled = false;
     showInteractionStatus(state, "Interaction test complete. The verdict is shown above.");
     return true;
   } catch (error) {

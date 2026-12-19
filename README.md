@@ -155,6 +155,12 @@ Budgets: 5,000 accepted reports a day, 50,000 D1 rows written a day (an index ro
 
 A visitor opts out in the page footer ("Keep a redacted copy of my reports", kept in this browser only), with `?collect=off` on the page address, or with `tells --no-collect`. The Global Privacy Control signal is not treated as an opt-out. An opted-out run is not stored. Turning the footer setting off also removes the copy of the run already posted on that page (`POST /api/report/forget`). That removes the catalog row only: the run stays in the daily aggregates and in any hourly R2 object already written, until retention ends. The total collected does not go down, and the removal is counted separately.
 
+### Shared results
+
+Nothing is shared by default. **Share this report** on the result page is the only thing that stores a result for sharing, and each share is a separate press. It posts the same readings the page sent for scoring; the Worker scores them again (`POST /api/share`, `src/share.js`) and stores one allow-listed copy in the D1 table `shared_reports` (`migrations/0003_shared_reports.sql`): the verdict, the score, each check's status and the id of the worst reason that fired, and the schema and catalog versions. It is not the full report with fields removed. The IP address, headers, WebRTC candidates and addresses, history length, extension probe results, fingerprint hashes, GPU vendor and renderer and font lists never reach the stored copy or the page, and every sentence on the page comes from a fixed table.
+
+The copy is stored under a random 128-bit id and shown at `/s/<id>`. It expires 30 days after the share. After that the link answers exactly as an unknown link does (a 404 with no result), the row is deleted when the link is opened, and the hourly job deletes the rest. Every answer for `/s/` carries `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet` and a matching robots meta tag, and is not cacheable. There is no listing and no sitemap. A shared link costs three D1 writes, is counted in the same ledger as the reports catalog, and stops at 200 a day or when the budget mode is `count` or `off`, so sharing stays inside the free allowance. It uses no binding beyond the existing D1 `REPORTS`. The next-step links and the two share counters are a later slice.
+
 Storage is off until the bindings exist. To turn it on (an account owner does this once):
 
 ```sh
