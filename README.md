@@ -242,7 +242,7 @@ The default provider is `ipapi.is`, called from the Worker. Since 1 September 20
 pnpm wrangler secret put IPAPI_IS_KEY
 ```
 
-A provider that answers with an error, or without one of the flags Tells scores, is reported the same way, as a failed lookup.
+An answer that reports an error, including an ipinfo or IPQualityScore answer to a wrong token or key, or an ipinfo or IPQualityScore answer missing a flag Tells scores, is a failed lookup: the check shows as not available and `ip_intelligence` is listed as unchecked.
 
 | `IP_INTEL_PROVIDER` | Secret | Notes |
 |---|---|---|
