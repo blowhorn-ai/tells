@@ -694,6 +694,10 @@ h3 {
   gap: 10px;
 }
 
+.actions [hidden] {
+  display: none;
+}
+
 .share-hint,
 .share-out {
   flex: 1 1 100%;

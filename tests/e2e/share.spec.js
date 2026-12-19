@@ -1,5 +1,5 @@
-// Intent: the captain's December 18 call on blowhorn-ai/blowhorn#2232. Sharing is a deliberate press, and the
-// page then shows the private link and when it stops working.
+// Intent: sharing is a deliberate press, and the page then shows the private link and when it stops working.
+// A link belongs to the result it was made from.
 import { expect, test } from "@playwright/test";
 
 test("a share is sent only when Share this report is pressed, then the link and its end date show", async ({ page }) => {
@@ -19,8 +19,13 @@ test("a share is sent only when Share this report is pressed, then the link and 
   await expect(page.locator("#shareBtn")).toBeEnabled();
   await page.locator("#shareBtn").click();
   await expect(page.locator("#shareLink")).toHaveValue("http://127.0.0.1/s/AAAAAAAAAAAAAAAAAAAAAA");
-  await expect(page.locator("#shareMessage")).toContainText("2027-01-17");
+  const endsAt = await page.evaluate(() => new Date("2027-01-17T12:00:00.000Z").toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }));
+  await expect(page.locator("#shareMessage")).toContainText(endsAt);
   expect(shares).toHaveLength(1);
   expect(shares[0].share).toBe(true);
   expect(shares[0].client.browser).toBeTruthy();
+
+  await page.locator("#runBtn").click();
+  await expect(page.locator("#shareOut")).toBeHidden({ timeout: 30_000 });
+  await expect(page.locator("#shareLink")).toHaveValue("");
 });

@@ -1,13 +1,14 @@
-// Intent: the captain's December 18 call on blowhorn-ai/blowhorn#2232 - "Build it. Links last 30 days and stay
-// out of search engines." - and the plan's redaction list (the compare page's omission list). Each test names
-// the line of that ask it pins.
+// Intent: sharing a result is a deliberate press. The shared copy holds only allow-listed fields (nothing from the
+// compare page's omission list), the link stops working 30 days later, and shared pages are never indexed.
 import { describe, expect, it } from "vitest";
 import worker from "../src/worker.js";
 import { MAX_SHARES_PER_DAY, SHARE_DAYS, createShare, newShareId, pruneShares, readShare, redactForShare, renderSharePage } from "../src/share.js";
 import { knownGoodBrowserReports } from "./e2e/fixtures/known-good-browsers.js";
 import { createWorkerEnv } from "./worker-env.js";
 import { createD1 } from "./d1-sqlite.js";
-import { CHECKS } from "../public/checks-view-model.js";
+import Ajv2020 from "ajv/dist/2020.js";
+import { readFileSync } from "node:fs";
+import { CHECKS, concernSummary } from "../public/checks-view-model.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const T0 = new Date("2026-12-18T12:00:00Z");
@@ -96,7 +97,9 @@ describe("a redacted field never reaches the stored copy or the page", () => {
       classification: scored.verdict.classification,
       risk: scored.verdict.risk
     });
-    expect(Object.keys(record).sort()).toEqual(["catalog_version", "checks", "classification", "risk", "schema_version", "score", "scored_at"]);
+    const validate = new Ajv2020({ allErrors: true, strict: false, validateFormats: false })
+      .compile(JSON.parse(readFileSync(new URL("../schemas/shared-report.schema.json", import.meta.url), "utf8")));
+    expect(validate(record), JSON.stringify(validate.errors)).toBe(true);
     expect(record.checks.map((check) => check.name)).toEqual(CHECKS.map((check) => check.name));
     const page = await (await open(env, id)).text();
     expect(page).toContain("Checks performed");
@@ -115,6 +118,13 @@ describe("a redacted field never reaches the stored copy or the page", () => {
       secret: "SentinelUnlisted"
     }, T0);
     expect(JSON.stringify(record)).not.toMatch(/203\.0\.113\.9|SentinelUnlisted|historyLength/);
+  });
+
+  it("words a warning without a reason id the way the result page does", () => {
+    const page = renderSharePage({ score: 60, classification: "suspicious", schema_version: 1, catalog_version: "1", scored_at: T0.toISOString(), expires_at: T0.toISOString(),
+      checks: [{ name: "Worker consistency", status: "warn", reason: null }] });
+    expect(page).toContain(concernSummary("Worker consistency", null));
+    expect(page).not.toContain("Other finding");
   });
 
   it("escapes anything it prints", () => {
@@ -152,12 +162,23 @@ describe("opt-in", () => {
       d1.db.prepare("INSERT INTO shared_reports (id, created_at, expires_at, body) VALUES (?, ?, ?, '{}')")
         .run(`cap${String(i).padStart(19, "0")}`, T0.toISOString(), new Date(T0.getTime() + SHARE_DAYS * DAY).toISOString());
     }
+    d1.db.prepare("INSERT INTO ledger (period, shares) VALUES (?, ?)").run("2026-12-18", MAX_SHARES_PER_DAY);
+    const before = d1.queries.length;
     expect(await createShare(env, { verdict: {} }, T0)).toEqual({ refused: "busy" });
     expect(stored(d1)).toHaveLength(MAX_SHARES_PER_DAY);
+    // A refused request never reads the shared_reports table.
+    expect(d1.queries.slice(before).filter((sql) => /shared_reports/.test(sql))).toEqual([]);
   });
 });
 
 describe("links last 30 days", () => {
+  it("tells the sharer the end as a date and a time, not a bare date", async () => {
+    const { env } = setup();
+    const { id } = await (await share(env, plantedReport())).json();
+    const page = await (await open(env, id)).text();
+    expect(page).toMatch(/stops working on <time datetime="[^"]+">\d{4}-\d{2}-\d{2} at \d{2}:\d{2} UTC<\/time>/);
+  });
+
   it("expires a link exactly 30 days after the share", async () => {
     const { env } = setup();
     const created = await createShare(env, { verdict: { score: 70, classification: "likely_human", risk: "low", reasons: [] } }, T0);
@@ -200,6 +221,13 @@ describe("links last 30 days", () => {
     expect(old.id).not.toBe(fresh.id);
   });
 
+  it("counts each share in the ledger, so the cap is one point read", async () => {
+    const { env, d1 } = setup();
+    await createShare(env, { verdict: {} }, T0);
+    await createShare(env, { verdict: {} }, T0);
+    expect(d1.db.prepare("SELECT shares FROM ledger WHERE period = '2026-12-18'").get().shares).toBe(2);
+  });
+
   it("makes ids unguessable: 128 random bits, never repeated", () => {
     const ids = new Set(Array.from({ length: 200 }, newShareId));
     expect(ids.size).toBe(200);
@@ -229,7 +257,7 @@ describe("shared pages stay out of search engines", () => {
     expect(await head.text()).toBe("");
   });
 
-  it("never lists shared pages: no index route and no sitemap entry", async () => {
+  it("has no listing route: /s/ alone falls through to the static assets", async () => {
     const { env } = setup();
     const response = await worker.fetch(new Request("https://tells.example/s/"), createWorkerEnv({ ...env, ASSETS: { fetch: async () => new Response("asset", { status: 404 }) } }), {});
     expect(response.status).toBe(404);

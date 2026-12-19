@@ -9,6 +9,7 @@ import { collectTrackerBlocking } from "./collect-tracker-blocking.js";
 import { collectWorkers } from "./collect-workers.js";
 import { $ } from "./dom.js";
 import { renderCrowd } from "./crowd.js";
+import { clearShare } from "./share.js";
 import { COLLECT_HEADER, RUN_HEADER, currentRunId, isCollectionOn, newRunId } from "./collection.js";
 import { computeBehavior } from "./runtime.js";
 import { renderReport, renderVerdictCard, renderVoice, setStatus } from "./ui.js";
@@ -64,6 +65,7 @@ export async function runChecks(state) {
     if (!isLatest()) return null;
     state.report = report;
     state.rawClient = client;
+    clearShare();
     renderReport(state, report);
     renderCrowd(report);
     for (const id of ["#copyBtn", "#downloadBtn", "#shareBtn", "#copyRawBtn", "#downloadRawBtn"]) $(id).disabled = false;

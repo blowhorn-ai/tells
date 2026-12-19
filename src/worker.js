@@ -188,10 +188,11 @@ export default {
   async scheduled(controller, env, ctx) {
     const when = new Date(controller?.scheduledTime ?? Date.now());
     const work = (async () => {
+      // First, so a failure in a later step cannot hold back the 30-day deletion.
+      await pruneShares(env, when);
       const compacted = await compactReports(env, when);
       if (!compacted?.skipped && compacted?.mode !== "off") await refreshInsights(env, when);
       if (when.getUTCHours() === 3) await pruneReports(env, when);
-      await pruneShares(env, when);
     })();
     if (typeof ctx?.waitUntil === "function") ctx.waitUntil(work);
     await work;

@@ -8,12 +8,12 @@
 // list) has a path from the report to the stored row or the page.
 
 import catalog from "../schemas/check-catalog.json" with { type: "json" };
-import { CHECKS, CHECK_STATUS, buildCheckRows, reasonHeadline } from "../public/checks-view-model.js";
+import { CHECKS, CHECK_STATUS, buildCheckRows, concernSummary } from "../public/checks-view-model.js";
 import { verdictWord } from "../public/voice.js";
 import { currentMode } from "./report-catalog.js";
 
 export const SHARE_DAYS = 30;
-// Bounds the table (cap x SHARE_DAYS rows) so sharing cannot outgrow the D1 free allowance.
+// Bounds the table (cap x SHARE_DAYS rows) so sharing cannot outgrow the D1 free allowance. Counted in ledger.shares.
 export const MAX_SHARES_PER_DAY = 200;
 // Each share is one insert, one ledger upsert and, at expiry, one delete.
 const WRITES_PER_SHARE = 3;
@@ -62,27 +62,23 @@ export function redactForShare(report, now = new Date()) {
   };
 }
 
-function dayStart(now) {
-  return `${now.toISOString().slice(0, 10)}T00:00:00.000Z`;
-}
-
 // Returns { id, expires_at } or { refused: "unavailable" | "busy" }.
 export async function createShare(env, report, now = new Date()) {
   if (!env?.REPORTS) return { refused: "unavailable" };
   try {
     const mode = await currentMode(env, now);
     if (mode === "off" || mode === "count") return { refused: "unavailable" };
-    const today = await env.REPORTS.prepare("SELECT COUNT(*) AS n FROM shared_reports WHERE created_at >= ?")
-      .bind(dayStart(now)).first();
-    if ((today?.n || 0) >= MAX_SHARES_PER_DAY) return { refused: "busy" };
+    const today = await env.REPORTS.prepare("SELECT shares FROM ledger WHERE period = ?")
+      .bind(now.toISOString().slice(0, 10)).first();
+    if ((today?.shares || 0) >= MAX_SHARES_PER_DAY) return { refused: "busy" };
     const id = newShareId();
     const expires = new Date(now.getTime() + SHARE_DAYS * 24 * 60 * 60 * 1000).toISOString();
     await env.REPORTS.batch([
       env.REPORTS.prepare("INSERT INTO shared_reports (id, created_at, expires_at, body) VALUES (?, ?, ?, ?)")
         .bind(id, now.toISOString(), expires, JSON.stringify(redactForShare(report, now))),
       env.REPORTS.prepare(
-        `INSERT INTO ledger (period, d1_writes) VALUES (?, ?)
-         ON CONFLICT(period) DO UPDATE SET d1_writes = d1_writes + excluded.d1_writes`
+        `INSERT INTO ledger (period, d1_writes, shares) VALUES (?, ?, 1)
+         ON CONFLICT(period) DO UPDATE SET d1_writes = d1_writes + excluded.d1_writes, shares = shares + 1`
       ).bind(now.toISOString().slice(0, 10), WRITES_PER_SHARE)
     ]);
     return { id, expires_at: expires };
@@ -122,7 +118,11 @@ function escapeHtml(value) {
 }
 
 function day(iso) {
-  return `${String(iso).slice(0, 10)}`;
+  return String(iso).slice(0, 10);
+}
+
+function clock(iso) {
+  return String(iso).slice(11, 16);
 }
 
 // The sentence under a check row comes from a fixed table, chosen by the row's status and worst reason id.
@@ -131,7 +131,7 @@ function rowSummary(check, entry) {
   // a fixed string may reach the page.
   if (entry.status === "pass") return typeof check?.pass === "string" ? check.pass : "Nothing unusual found";
   if (entry.status === "na") return "Not available in this run";
-  return reasonHeadline(entry.reason);
+  return concernSummary(entry.name, entry.reason);
 }
 
 export const SHARE_HEADERS = {
@@ -195,7 +195,7 @@ ${rows}
       </ul>
     </section>
     <section class="panel card card-plain share-note">
-      <p>The score belongs to report schema ${escapeHtml(record.schema_version ?? "unknown")} and check catalog ${escapeHtml(record.catalog_version || "unknown")}. It was scored on <time datetime="${escapeHtml(record.scored_at)}">${escapeHtml(day(record.scored_at))}</time> and this link stops working after <time datetime="${escapeHtml(record.expires_at)}">${escapeHtml(day(record.expires_at))}</time>.</p>
+      <p>The score belongs to report schema ${escapeHtml(record.schema_version ?? "unknown")} and check catalog ${escapeHtml(record.catalog_version || "unknown")}. It was scored on <time datetime="${escapeHtml(record.scored_at)}">${escapeHtml(day(record.scored_at))}</time> and this link stops working on <time datetime="${escapeHtml(record.expires_at)}">${escapeHtml(day(record.expires_at))} at ${escapeHtml(clock(record.expires_at))} UTC</time>.</p>
       <p>It shows only what the person who ran the check chose to share: the verdict, the score and each check's result. It leaves out the IP address, WebRTC addresses, fingerprint values, graphics card, fonts, browsing history length and extension results.</p>
     </section>`);
 }
