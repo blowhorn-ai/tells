@@ -1,0 +1,76 @@
+// Intent: the deploy applies the D1 migration for shared results once, before the Worker is deployed, and only
+// when exactly the expected migration is pending. A failed list or apply, or any other pending name, must stop
+// the deploy. The listings are real `wrangler d1 migrations list` output.
+import { describe, expect, it } from "vitest";
+import { DATABASE, EXPECTED_PENDING, decide, pendingMigrations, run } from "../scripts/apply-d1-migrations.mjs";
+
+const table = (names) => `Migrations to be applied:
+┌─────────────────────────┐
+│ Name                    │
+├─────────────────────────┤
+${names.map((name) => `│ ${name.padEnd(23)} │`).join("\n├─────────────────────────┤\n")}
+└─────────────────────────┘
+`;
+const fresh = table(["0001_reports.sql", "0002_insights.sql", "0003_shared_reports.sql"]);
+const onlyShared = table(["0003_shared_reports.sql"]);
+const none = "\n✅ No migrations to apply!\n";
+
+describe("pending migrations", () => {
+  it("reads the names out of the table and out of the none message", () => {
+    expect(pendingMigrations(fresh)).toEqual(["0001_reports.sql", "0002_insights.sql", "0003_shared_reports.sql"]);
+    expect(pendingMigrations(none)).toEqual([]);
+  });
+
+  it("expects only the shared results migration", () => {
+    expect(EXPECTED_PENDING).toEqual(["0003_shared_reports.sql"]);
+  });
+});
+
+describe("what the deploy does with the listing", () => {
+  it("applies when only the expected migration is pending", () => {
+    expect(decide(onlyShared)).toMatchObject({ action: "apply", pending: ["0003_shared_reports.sql"] });
+  });
+
+  it("does nothing on a later run, when none is pending", () => {
+    expect(decide(none).action).toBe("none");
+  });
+
+  it("refuses when the first two catalog migrations are also pending", () => {
+    expect(decide(fresh)).toMatchObject({ action: "refuse", unexpected: ["0001_reports.sql", "0002_insights.sql"] });
+  });
+
+  it("refuses a migration nobody listed as expected", () => {
+    expect(decide(table(["0004_something.sql"])).action).toBe("refuse");
+  });
+});
+
+describe("running it", () => {
+  const record = (listing) => {
+    const calls = [];
+    return { calls, wrangler: (args) => (calls.push(args), args[0] === "list" ? listing : "") };
+  };
+
+  it("lists, then applies once, against the named database and target", () => {
+    const { calls, wrangler } = record(onlyShared);
+    run(["--remote"], EXPECTED_PENDING, wrangler);
+    expect(calls).toEqual([["list", DATABASE, "--remote"], ["apply", DATABASE, "--remote"]]);
+  });
+
+  it("never applies when nothing is pending", () => {
+    const { calls, wrangler } = record(none);
+    run(["--remote"], EXPECTED_PENDING, wrangler);
+    expect(calls.map((call) => call[0])).toEqual(["list"]);
+  });
+
+  it("throws before applying when the pending set is not the expected one", () => {
+    const { calls, wrangler } = record(fresh);
+    expect(() => run(["--remote"], EXPECTED_PENDING, wrangler)).toThrow(/0001_reports.sql, 0002_insights.sql/);
+    expect(calls.map((call) => call[0])).toEqual(["list"]);
+  });
+
+  it("lets a failed list or apply stop the deploy by throwing", () => {
+    expect(() => run(["--remote"], EXPECTED_PENDING, () => { throw new Error("Authentication error [code: 10000]"); })).toThrow(/Authentication/);
+    const failingApply = (args) => { if (args[0] === "apply") throw new Error("D1 apply failed"); return onlyShared; };
+    expect(() => run(["--remote"], EXPECTED_PENDING, failingApply)).toThrow(/apply failed/);
+  });
+});
