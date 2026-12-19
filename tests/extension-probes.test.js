@@ -51,7 +51,7 @@ describe("extension probe catalog", () => {
     const result = validateExtensionProbeCatalog(catalog, schema);
     expect(result.errors).toEqual([]);
     expect(result.ok).toBe(true);
-    expect(catalog.catalog_version).toBe("1.0.1");
+    expect(catalog.catalog_version).toBe("1.1.0");
     const categories = {
       "google-translate": "translator",
       grammarly: "writing_assistant",
@@ -62,7 +62,8 @@ describe("extension probe catalog", () => {
       metamask: "wallet",
       "dark-reader": "appearance",
       "1password": "password_manager",
-      bitwarden: "password_manager"
+      bitwarden: "password_manager",
+      blowhorn: "developer"
     };
     for (const entry of catalog.probes) {
       expect(entry.category, entry.product_id).toBe(categories[entry.product_id]);
@@ -89,6 +90,14 @@ describe("extension probe catalog", () => {
     expect(row("chrome", "google-translate").extension_id).toBe(TRANSLATE_CHROME);
     const keys = catalog.probes.map((entry) => `${entry.store}:${entry.extension_id}`);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  // Intent (issue 811, captain): Tells looks for any static file of the Blowhorn extension, which must expose none.
+  it("probes Blowhorn's own extension id on Chrome", () => {
+    const blowhorn = catalog.probes.filter((entry) => entry.product_id === "blowhorn");
+    expect(blowhorn).toHaveLength(1);
+    expect(blowhorn[0]).toMatchObject({ store: "chrome", extension_id: "fcflpiagmpcfifgknledeknedfopnapf", resource_path: "manifest.json" });
+    expect(selectExtensionProbes(catalog, { userAgent: CHROME_UA }).probes.map((entry) => entry.extension_id)).toContain(blowhorn[0].extension_id);
   });
 
   it("regenerates the public module byte-for-byte", () => {

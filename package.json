@@ -33,6 +33,7 @@
   "packageManager": "pnpm@10.28.0",
   "scripts": {
     "dev": "wrangler dev",
+    "serve:local": "node scripts/local-server.mjs",
     "deploy": "wrangler deploy",
     "build:validators": "node scripts/build-validators.mjs",
     "build:extension-probes": "node scripts/build-extension-probes.mjs",

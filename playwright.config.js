@@ -13,7 +13,7 @@ export default defineConfig({
     launchOptions: process.env.PLAYWRIGHT_CHROMIUM_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } : {}
   },
   webServer: {
-    command: "node tests/e2e/support/worker-server.js",
+    command: "node scripts/local-server.mjs --keep-cards-url",
     url: `${baseURL}/api/check`,
     reuseExistingServer: !process.env.CI,
     timeout: 10_000
