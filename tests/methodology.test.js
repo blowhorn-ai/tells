@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { loadCatalog } from "../scripts/generate-check-pages.mjs";
-import { SCHEMA_VERSION } from "../src/worker.js";
+import { SCHEMA_VERSION } from "../src/schema-version.js";
 import { docPagePaths, stripePages } from "./e2e/support/doc-pages.js";
 
 const pageUrl = new URL("../public/methodology/index.html", import.meta.url);

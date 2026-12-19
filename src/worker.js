@@ -11,6 +11,7 @@ import { BUDGET } from "./report-budget.js";
 import { WINDOWS, shareCardSvg } from "./insights.js";
 import { readInsightsPayload, refreshInsights } from "./insights-store.js";
 import { collectionStats, compactReports, pruneReports } from "./report-store.js";
+import { SCHEMA_VERSION } from "./schema-version.js";
 import { SHARE_HEADERS, createShare, pruneShares, readShare, renderSharePage, renderUnavailablePage } from "./share.js";
 import {
   deriveBehavior,
@@ -24,9 +25,6 @@ import {
   withValidInteraction
 } from "./report-verdict.js";
 import { withDnsResolverCheck } from "./dns-resolver.js";
-
-// Integer 1 matches schemas/v1/. Bump it only when the report or check schema breaks.
-export const SCHEMA_VERSION = 1;
 
 // Scores the readings a page posted. /api/report and /api/share run the same derivation, so a shared result is
 // scored by the Worker and never taken from what the browser claims.
