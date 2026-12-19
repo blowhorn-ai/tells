@@ -694,6 +694,50 @@ h3 {
   gap: 10px;
 }
 
+/* Author display rules (button, flex, block) otherwise beat the hidden attribute. */
+[hidden] {
+  display: none !important;
+}
+
+.share-hint,
+.share-out {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+}
+
+.share-out {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.share-link {
+  flex: 1 1 260px;
+  min-height: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--glass-fill);
+  color: var(--text);
+  padding: 10px 12px;
+  font: inherit;
+}
+
+.share-page { padding-block: 32px; display: grid; gap: 16px; }
+.share-summary h1 { margin: 4px 0; max-width: none; }
+.share-unavailable h1 { font-size: clamp(1.6rem, 4vw, 2.4rem); }
+.share-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.share-row { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; }
+.share-row .muted { display: block; }
+.share-status { font-weight: 700; text-align: center; }
+.share-pass .share-status { color: var(--teal-shade); }
+.share-warn .share-status { color: var(--warn-ink); }
+.share-fail .share-status { color: var(--bad); }
+.share-note p { margin: 0 0 8px; }
+.share-note p:last-child { margin-bottom: 0; }
+
 button,
 .site-cta {
   display: inline-flex;

@@ -11,6 +11,7 @@ import { BUDGET } from "./report-budget.js";
 import { WINDOWS, shareCardSvg } from "./insights.js";
 import { readInsightsPayload, refreshInsights } from "./insights-store.js";
 import { collectionStats, compactReports, pruneReports } from "./report-store.js";
+import { SHARE_HEADERS, createShare, pruneShares, readShare, renderSharePage, renderUnavailablePage } from "./share.js";
 import {
   deriveBehavior,
   deriveFingerprintStability,
@@ -26,6 +27,32 @@ import {
 // Integer 1 matches schemas/v1/. Bump it only when the report or check schema breaks.
 export const SCHEMA_VERSION = 1;
 
+// Scores the readings a page posted. /api/report and /api/share run the same derivation, so a shared result is
+// scored by the Worker and never taken from what the browser claims.
+async function scorePostedReadings(request, env, rawClient) {
+  const server = await collectServer(request, env);
+  const scored = enrichClientConsistency(rawClient, server);
+  const interaction = deriveInteraction(scored?.interaction);
+  const interactionCompleted = interaction?.task?.completed === true;
+  const behavior = deriveBehavior(scored?.behavior, interactionCompleted);
+  const stability = deriveFingerprintStability(scored?.fingerprints?.stability);
+  const verdict = scoreReport({ server, client: scored }, interaction, behavior, stability);
+  const client = withDerivedFingerprintStability(
+    withDerivedBehavior(withValidInteraction(scored, interaction), interactionCompleted),
+    stability
+  );
+  const detections = detectionMatrix(server, client);
+  return {
+    schema_version: SCHEMA_VERSION,
+    ok: true,
+    receivedAt: new Date().toISOString(),
+    verdict,
+    server,
+    client,
+    detections
+  };
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -33,7 +60,7 @@ export default {
     if (request.method === "OPTIONS") {
       return new Response(null, {
         status: 204,
-        headers: url.pathname === "/api/report" ? reportCorsHeaders(request) : JSON_HEADERS
+        headers: ["/api/report", "/api/share"].includes(url.pathname) ? reportCorsHeaders(request) : JSON_HEADERS
       });
     }
 
@@ -60,33 +87,36 @@ export default {
 
       if (url.pathname === "/api/report" && request.method === "POST") {
         const rawClient = await readJsonBody(request, 192 * 1024);
-        const server = await collectServer(request, env);
-        const scored = enrichClientConsistency(rawClient, server);
-        const interaction = deriveInteraction(scored?.interaction);
-        const interactionCompleted = interaction?.task?.completed === true;
-        const behavior = deriveBehavior(scored?.behavior, interactionCompleted);
-        const stability = deriveFingerprintStability(scored?.fingerprints?.stability);
-        const verdict = scoreReport({ server, client: scored }, interaction, behavior, stability);
-        const client = withDerivedFingerprintStability(
-          withDerivedBehavior(withValidInteraction(scored, interaction), interactionCompleted),
-          stability
-        );
-        const detections = detectionMatrix(server, client);
-        const body = {
-          schema_version: SCHEMA_VERSION,
-          ok: true,
-          receivedAt: new Date().toISOString(),
-          verdict,
-          server,
-          client,
-          detections
-        };
+        const body = await scorePostedReadings(request, env, rawClient);
         // Collection is on until the visitor sets the opt-out. A run that opted out is not collected or kept.
         if (!collectionOptedOut(request) && JSON.stringify(rawClient).length <= BUDGET.maxReportBytes) {
           const stored = persistReport(env, body, request.headers.get(RUN_HEADER));
           if (typeof ctx?.waitUntil === "function") ctx.waitUntil(stored);
         }
         return json(body, 200, {}, reportCorsHeaders(request));
+      }
+
+      // "Share this report": the visitor's deliberate act. The readings are scored again here, then only the
+      // allow-listed copy in src/share.js is stored, under an unguessable id, for 30 days.
+      if (url.pathname === "/api/share" && request.method === "POST") {
+        const posted = await readJsonBody(request, 192 * 1024);
+        if (posted?.share !== true || !posted.client || typeof posted.client !== "object") {
+          throw new HttpError(400, "Sharing needs share: true and the readings in client");
+        }
+        const body = await scorePostedReadings(request, env, posted.client);
+        const shared = await createShare(env, body);
+        if (shared.refused === "busy") throw new HttpError(503, "Sharing is paused for today. Try again tomorrow.");
+        if (shared.refused) throw new HttpError(503, "Sharing is not available right now.");
+        return json({ ok: true, id: shared.id, url: `${url.origin}/s/${shared.id}`, expires_at: shared.expires_at }, 200, {}, reportCorsHeaders(request));
+      }
+
+      // A shared result. Unknown, malformed and expired ids all answer the same, and every answer tells search
+      // engines not to index it.
+      const sharedMatch = url.pathname.match(/^\/s\/([^/]+)$/);
+      if (sharedMatch && (request.method === "GET" || request.method === "HEAD")) {
+        const record = await readShare(env, sharedMatch[1]);
+        const page = record ? renderSharePage(record) : renderUnavailablePage();
+        return new Response(request.method === "HEAD" ? null : page, { status: record ? 200 : 404, headers: SHARE_HEADERS });
       }
 
       // The insights report. Reads one precomputed row (rebuilt by the scheduled job), cached for an hour.
@@ -149,7 +179,7 @@ export default {
       return env.ASSETS.fetch(request);
     } catch (error) {
       const status = error instanceof HttpError ? error.status : 500;
-      const headers = url.pathname === "/api/report" ? reportCorsHeaders(request) : JSON_HEADERS;
+      const headers = ["/api/report", "/api/share"].includes(url.pathname) ? reportCorsHeaders(request) : JSON_HEADERS;
       return json({ ok: false, error: String(error?.message || error) }, status, {}, headers);
     }
   },
@@ -158,6 +188,8 @@ export default {
   async scheduled(controller, env, ctx) {
     const when = new Date(controller?.scheduledTime ?? Date.now());
     const work = (async () => {
+      // First, so a failure in a later step cannot hold back the 30-day deletion.
+      await pruneShares(env, when);
       const compacted = await compactReports(env, when);
       if (!compacted?.skipped && compacted?.mode !== "off") await refreshInsights(env, when);
       if (when.getUTCHours() === 3) await pruneReports(env, when);

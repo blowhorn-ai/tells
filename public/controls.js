@@ -1,4 +1,5 @@
 import { $ } from "./dom.js";
+import { shareReport } from "./share.js";
 
 // The same JSON the Raw report panel shows, and the same file the top Download JSON button saves.
 export function reportJson(report) {
@@ -97,4 +98,9 @@ export function setupButtons(state, runChecks, setStatus) {
   };
   for (const id of ["#copyBtn", "#copyRawBtn"]) $(id).addEventListener("click", onCopy);
   for (const id of ["#downloadBtn", "#downloadRawBtn"]) $(id).addEventListener("click", onDownload);
+  $("#shareBtn").addEventListener("click", () => shareReport(state));
+  $("#copyShareBtn").addEventListener("click", () => navigator.clipboard.writeText($("#shareLink").value).then(
+    () => setStatus("Link copied."),
+    () => setStatus("Could not copy the link.")
+  ));
 }

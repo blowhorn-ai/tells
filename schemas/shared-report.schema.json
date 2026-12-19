@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tells.blowhorn.ai/schemas/v1/shared-report.schema.json",
+  "title": "Shared report",
+  "description": "The redacted copy stored when a visitor presses Share this report (body of a shared_reports row). It is built from an allow list in src/share.js: the verdict, the score, each check row's status and worst reason id, and the versions. It never holds IP addresses, headers, WebRTC candidates, history length, extension probe results, fingerprint hashes, GPU strings or font lists.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "catalog_version", "scored_at", "score", "classification", "risk", "checks"],
+  "properties": {
+    "schema_version": { "type": ["integer", "null"] },
+    "catalog_version": { "type": "string" },
+    "scored_at": { "type": "string", "format": "date-time" },
+    "score": { "type": ["number", "null"] },
+    "classification": { "type": ["string", "null"], "maxLength": 32 },
+    "risk": { "type": ["string", "null"], "maxLength": 16 },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "status", "reason"],
+        "properties": {
+          "name": { "type": "string" },
+          "status": { "enum": ["pass", "warn", "fail", "na"] },
+          "reason": { "type": ["string", "null"], "maxLength": 64 }
+        }
+      }
+    }
+  }
+}

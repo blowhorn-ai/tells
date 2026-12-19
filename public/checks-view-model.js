@@ -325,7 +325,7 @@ export function buildCheckRows(report) {
       if (extra) ({ status, finding } = extra);
       const observed = safeObserve(check, context, matched);
       if (!observed && !worst) return row(check, "na", NO_DATA.result, null, NO_DATA.summary);
-      const summary = status === "pass" ? passSummary(check, context) : (worst && REASON_PLAIN[worst.id]) || CHECK_CONCERN[check.name];
+      const summary = status === "pass" ? passSummary(check, context) : concernSummary(check.name, worst?.id);
       return row(check, status, observed || NO_DATA.result, finding, summary);
     });
 }
@@ -477,6 +477,12 @@ export const REASON_PLAIN = {
   int_focus: "Focus or blur looked unusual",
   int_visibility: "Input arrived while the tab was hidden or unfocused"
 };
+
+// The fixed sentence for a flagged row: the phrase for its worst reason, else what the check is about. The shared
+// result page uses it too, so it can never say something the result page does not.
+export function concernSummary(checkName, reasonId) {
+  return (reasonId && REASON_PLAIN[reasonId]) || CHECK_CONCERN[checkName] || "Other finding";
+}
 
 // The plain headline for a scored reason, as the Top signals list shows it: the phrase above, or the
 // name of the check that scores it. The raw id and the server message stay in the details.

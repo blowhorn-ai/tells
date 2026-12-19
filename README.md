@@ -35,6 +35,8 @@ curl https://tells.blowhorn.ai/api/check
 | `/api/check` | GET | Server-side signals and a verdict |
 | `/api/ping` | GET | Latency sample (the page calls it while it collects) |
 | `/api/report` | POST | Full verdict for a client report the page collected |
+| `/api/share` | POST | A private link to a redacted copy of a result, after the visitor presses Share this report |
+| `/s/<id>` | GET | The shared result page, until it expires (never indexed) |
 
 `GET /api/check` and `POST /api/report` success bodies include `schema_version` (integer `1`). The report schema is `schemas/report.schema.json` and the check schema is `schemas/check.schema.json` (draft 2020-12, `$id` under `https://tells.blowhorn.ai/schemas/v1/`). The check body is the report body without `client` and `detections`. Download JSON and Copy JSON serialize that response, including `schema_version`. Check rows, `server.cloudflareBotManagement`, the interaction report, fingerprint stability, extension discovery (`schemas/extension-discovery.schema.json`, echoed at `client.surfaces.extensions` when the page collected it) and the in-browser report comparison have their own schemas in `schemas/`; unit tests validate the real Worker output against them. Extension discovery is display-only: catalog version, method, probe results, inconclusive rows, and plain-language insights. Stored catalog rows omit those probe hits.
 
@@ -129,7 +131,7 @@ A stock headless browser is expected to exit 4. That means the check finished. `
 This is not a "nothing leaves your browser" checker. Scoring happens on the server, so the readings have to get there. This is what happens on each run:
 
 - The page runs its checks on load and posts the readings to `/api/report`. The Worker scores them and returns the report. Unless the visitor opts out, it also keeps a redacted copy of the report for 90 days (see below). Workers observability is off in `wrangler.json`, so there are no request logs.
-- The Worker sends the visitor's IP address, and nothing else, to ipapi.is to check for datacenter, proxy, VPN and Tor addresses. `/api/check` and `/api/report` both do this; `/api/ping` does not. Set `IP_INTEL_PROVIDER=none` to turn it off.
+- The Worker sends the visitor's IP address, and nothing else, to ipapi.is to check for datacenter, proxy, VPN and Tor addresses. `/api/check`, `/api/report` and `/api/share` all do this; `/api/ping` does not. Set `IP_INTEL_PROVIDER=none` to turn it off.
 - The Worker also checks a public IPv4 address against two spam lists, SpamCop and PSBL, by sending the reversed address as a DNS query to Cloudflare's DNS-over-HTTPS resolver. Only lists that name an address for spam it sent are queried, never lists that name residential or dynamic addresses. Set `IP_BLACKLIST_PROVIDER=none` to turn this off on its own; `IP_INTEL_PROVIDER=none` turns it off too.
 - The WebRTC check asks Google's public STUN server (`stun.l.google.com`) for the browser's address, as any WebRTC page can.
 - Once a probe site is set up for the tracker-blocking check (none is yet), the page loads a hidden frame from that site. The frame writes one fixed test cookie, reads it back and deletes it, and tells the page only allowed, kept per site or blocked. Turning it on adds this to the footer.
@@ -138,7 +140,7 @@ This is not a "nothing leaves your browser" checker. Scoring happens on the serv
 
 Collection is on by default. For each run the Worker keeps one redacted row in Cloudflare D1 (`migrations/0001_reports.sql`): the verdict score and classification, the reason ids, the detection rows, the schema and check catalog versions, a browser and operating system family, the country, a datacenter flag and the time. It never keeps the IP address, headers, WebRTC addresses, fingerprint values, the page address or the referrer. The allow list in `src/report-catalog.js` is the whole record.
 
-Once an hour a cron (`scheduled` in `src/worker.js`, `src/report-store.js`) turns the waiting rows into daily aggregates (`agg_counts`, kept forever) and writes one gzipped NDJSON object per hour of data to R2. R2 write operations therefore follow the clock, not traffic. At 03:xx UTC the same job deletes rows and objects past retention: 90 days, shortened when the budget fills. The total number of reports collected is a monotonic counter (the sum of `ledger.accepted`, never pruned), shown on the page and at `GET /api/stats`.
+Once an hour a cron (`scheduled` in `src/worker.js`, `src/report-store.js`) turns the waiting rows into daily aggregates (`agg_counts`, kept forever) and writes one gzipped NDJSON object per hour of data to R2. R2 write operations therefore follow the clock, not traffic. At 03:xx UTC the same job deletes rows and objects past retention: 90 days, shortened when the budget fills. A deleted row stays restorable by the site owner for up to 7 more days (Cloudflare D1 Time Travel, always on). The total number of reports collected is a monotonic counter (the sum of `ledger.accepted`, never pruned), shown on the page and at `GET /api/stats`.
 
 **No storage or network fee, ever.** Cloudflare has no hard spend cap, so the limits are in code (`src/report-budget.js`, design in issue #108). Every budget is 50% of a free allowance. A ledger counts what the Worker writes, and the mode below follows the fullest budget. If a counter cannot be read, or `COLLECT_DISABLED=1` is set, nothing is written.
 
@@ -155,6 +157,12 @@ Budgets: 5,000 accepted reports a day, 50,000 D1 rows written a day (an index ro
 
 A visitor opts out in the page footer ("Keep a redacted copy of my reports", kept in this browser only), with `?collect=off` on the page address, or with `tells --no-collect`. The Global Privacy Control signal is not treated as an opt-out. An opted-out run is not stored. Turning the footer setting off also removes the copy of the run already posted on that page (`POST /api/report/forget`). That removes the catalog row only: the run stays in the daily aggregates and in any hourly R2 object already written, until retention ends. The total collected does not go down, and the removal is counted separately.
 
+### Shared results
+
+Nothing is shared by default. **Share this report** on the result page is the only thing that stores a result for sharing, and each share is a separate press. It posts the same readings the page sent for scoring; the Worker scores them again (`POST /api/share`, `src/share.js`) and stores one allow-listed copy in the D1 table `shared_reports` (`migrations/0003_shared_reports.sql`): the verdict, the score, each check's status and the id of the worst reason that fired, and the schema and catalog versions. Check results are kept, so the copy can say that the address looks like a VPN, proxy, Tor, hosting, abuse-flagged or spam-listed address, or that the time zone or language region differs from the IP location. A sharer cannot delete a link before its 30 days end. It is not the full report with fields removed. The IP address, headers, WebRTC candidates and addresses, history length, extension probe results, fingerprint hashes, GPU vendor and renderer and font lists never reach the stored copy or the page, and every sentence on the page comes from a fixed table.
+
+The copy is stored under a random 128-bit id and shown at `/s/<id>`. It expires 30 days after the share. After that the link answers exactly as an unknown link does (a 404 with no result), the row is deleted when the link is opened, and the hourly job deletes the rest. A deleted copy stays restorable by the site owner for up to 7 more days (Cloudflare D1 Time Travel, always on). Every answer for `/s/` carries `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet` and a matching robots meta tag, and is not cacheable. There is no listing and no sitemap. A shared link costs three D1 writes, is counted in the same ledger as the reports catalog (`ledger.shares`, one point read per request), and stops at 200 a day or when the budget mode is `count` or `off`, so sharing stays inside the free allowance. It uses no binding beyond the existing D1 `REPORTS`. The next-step links and the two share counters are a later slice.
+
 Storage is off until the bindings exist. To turn it on (an account owner does this once):
 
 ```sh
@@ -165,6 +173,8 @@ wrangler d1 migrations apply blowhorn-tells-reports --remote
 ```
 
 Then add to `wrangler.json`: a `d1_databases` entry (`binding: "REPORTS"`, the database name and the id that `d1 create` printed) and an `r2_buckets` entry (`binding: "RAW"`, `bucket_name: "blowhorn-tells-raw"`). Turn on Cloudflare usage notifications at 50% and 80% of each allowance. Check the real usage against the ledger on the first of each month. These notifications warn; the ledger is what prevents a fee.
+
+After that first setup, the deploy workflow applies migrations itself. Before each deploy, `scripts/apply-d1-migrations.mjs` lists the pending ones and applies them only if the pending set is within `EXPECTED_PENDING` in that script (now `0003_shared_reports.sql`, which adds the `shared_reports` table and the `ledger.shares` column), then lists again and fails unless none is left. A pull request that adds a migration adds its file name there. Any other pending migration, or a failed list or apply (for example a token without D1 rights), stops the job before the deploy.
 
 The page footer says the same thing. If any of this changes, update the footer and this section in the same change.
 
