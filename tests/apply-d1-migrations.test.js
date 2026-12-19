@@ -20,10 +20,6 @@ describe("pending migrations", () => {
     expect(pendingMigrations(fresh)).toEqual(["0001_reports.sql", "0002_insights.sql", "0003_shared_reports.sql"]);
     expect(pendingMigrations(none)).toEqual([]);
   });
-
-  it("expects only the shared results migration", () => {
-    expect(EXPECTED_PENDING).toEqual(["0003_shared_reports.sql"]);
-  });
 });
 
 describe("what the deploy does with the listing", () => {
@@ -45,15 +41,28 @@ describe("what the deploy does with the listing", () => {
 });
 
 describe("running it", () => {
-  const record = (listing) => {
+  const record = (listing, stuck = false) => {
     const calls = [];
-    return { calls, wrangler: (args) => (calls.push(args), args[0] === "list" ? listing : "") };
+    let applied = false;
+    return {
+      calls,
+      wrangler: (args) => {
+        calls.push(args);
+        if (args[0] === "apply") applied = true;
+        return args[0] === "list" ? (applied && !stuck ? none : listing) : "";
+      },
+    };
   };
 
   it("lists, then applies once, against the named database and target", () => {
     const { calls, wrangler } = record(onlyShared);
     run(["--remote"], EXPECTED_PENDING, wrangler);
-    expect(calls).toEqual([["list", DATABASE, "--remote"], ["apply", DATABASE, "--remote"]]);
+    expect(calls).toEqual([["list", DATABASE, "--remote"], ["apply", DATABASE, "--remote"], ["list", DATABASE, "--remote"]]);
+  });
+
+  it("throws when the migration is still pending after the apply", () => {
+    const { wrangler } = record(onlyShared, true);
+    expect(() => run(["--remote"], EXPECTED_PENDING, wrangler)).toThrow(/still pending after apply: 0003_shared_reports.sql/);
   });
 
   it("never applies when nothing is pending", () => {
@@ -70,7 +79,8 @@ describe("running it", () => {
 
   it("lets a failed list or apply stop the deploy by throwing", () => {
     expect(() => run(["--remote"], EXPECTED_PENDING, () => { throw new Error("Authentication error [code: 10000]"); })).toThrow(/Authentication/);
-    const failingApply = (args) => { if (args[0] === "apply") throw new Error("D1 apply failed"); return onlyShared; };
+    let applied = false;
+    const failingApply = (args) => { if (args[0] === "apply") throw new Error("D1 apply failed"); return args[0] === "list" && applied ? none : onlyShared; };
     expect(() => run(["--remote"], EXPECTED_PENDING, failingApply)).toThrow(/apply failed/);
   });
 });

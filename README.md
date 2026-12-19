@@ -172,9 +172,9 @@ wrangler r2 bucket lifecycle add blowhorn-tells-raw expire-91d --expire-days 91
 wrangler d1 migrations apply blowhorn-tells-reports --remote
 ```
 
-After that first setup, the deploy workflow applies migrations itself. Before each deploy, `scripts/apply-d1-migrations.mjs` lists the pending ones and applies them only if the pending set is within `EXPECTED_PENDING` in that script (now `0003_shared_reports.sql`, which adds the `shared_reports` table and the `ledger.shares` column). A pull request that adds a migration adds its file name there. Any other pending migration, or a failed list or apply (for example a token without D1 rights), stops the job before the deploy.
-
 Then add to `wrangler.json`: a `d1_databases` entry (`binding: "REPORTS"`, the database name and the id that `d1 create` printed) and an `r2_buckets` entry (`binding: "RAW"`, `bucket_name: "blowhorn-tells-raw"`). Turn on Cloudflare usage notifications at 50% and 80% of each allowance. Check the real usage against the ledger on the first of each month. These notifications warn; the ledger is what prevents a fee.
+
+After that first setup, the deploy workflow applies migrations itself. Before each deploy, `scripts/apply-d1-migrations.mjs` lists the pending ones and applies them only if the pending set is within `EXPECTED_PENDING` in that script, then lists again and fails unless none is left (now `0003_shared_reports.sql`, which adds the `shared_reports` table and the `ledger.shares` column). A pull request that adds a migration adds its file name there. Any other pending migration, or a failed list or apply (for example a token without D1 rights), stops the job before the deploy.
 
 The page footer says the same thing. If any of this changes, update the footer and this section in the same change.
 

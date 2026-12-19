@@ -21,8 +21,11 @@ export function decide(listOutput, expected = EXPECTED_PENDING) {
   return { action: pending.length > 0 ? "apply" : "none", pending, unexpected };
 }
 
+// Wrangler's output is echoed so the job log shows the listing and the status table of this production write.
 function wrangler(args) {
-  return execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+  const output = execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+  process.stdout.write(output);
+  return output;
 }
 
 export function run(target, expected = EXPECTED_PENDING, runWrangler = wrangler) {
@@ -37,6 +40,9 @@ export function run(target, expected = EXPECTED_PENDING, runWrangler = wrangler)
   }
   console.log(`Applying: ${decision.pending.join(", ")}`);
   runWrangler(["apply", DATABASE, ...target]);
+  // Wrangler's apply exits 0 when a statement reports success false without throwing, so confirm by listing again.
+  const left = pendingMigrations(runWrangler(["list", DATABASE, ...target]));
+  if (left.length > 0) throw new Error(`Migrations still pending after apply: ${left.join(", ")}.`);
   return decision;
 }
 
