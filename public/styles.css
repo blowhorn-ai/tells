@@ -95,6 +95,8 @@
   --bad: #C42B3C;
   --accent: var(--teal-deep);
   --accent-2: var(--warn);
+  --surface-deep: var(--surface-raised);
+  --panel-2: var(--surface-raised);
   --text: var(--ink);
   --muted: var(--ink-muted);
 }
