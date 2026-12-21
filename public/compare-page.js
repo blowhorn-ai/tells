@@ -4,8 +4,8 @@ import { escapeHtml } from "./utils.js";
 const $ = (selector) => document.querySelector(selector);
 
 const slots = {
-  A: { file: $("#fileA"), text: $("#textA"), gooey: $("#gooeyDeleteA") },
-  B: { file: $("#fileB"), text: $("#textB"), gooey: $("#gooeyDeleteB") }
+  A: { file: $("#fileA"), text: $("#textA"), gooey: $("#gooeyDeleteA"), reader: null },
+  B: { file: $("#fileB"), text: $("#textB"), gooey: $("#gooeyDeleteB"), reader: null }
 };
 
 // Result placeholders captured from compare/index.html on load, so they can
@@ -38,6 +38,8 @@ for (const slot of Object.values(slots)) {
   syncGooey(slot);
   slot.text.addEventListener("input", () => syncGooey(slot));
   slot.gooey.addEventListener("gooey-delete-confirm", () => {
+    slot.reader?.abort();
+    slot.reader = null;
     slot.text.value = "";
     slot.file.value = "";
     syncGooey(slot);
@@ -70,8 +72,12 @@ $("#compareForm").addEventListener("submit", (event) => {
 });
 
 function readDropped(file, slot) {
+  slot.reader?.abort();
   const reader = new FileReader();
+  slot.reader = reader;
   reader.onload = () => {
+    if (slot.reader !== reader) return;
+    slot.reader = null;
     slot.text.value = String(reader.result || "");
     syncGooey(slot);
   };

@@ -55,3 +55,82 @@ test("compare view loads, rejects invalid input, and shows a verdict difference"
   expect(body).not.toContain("192.0.2.10");
   expect(apiCalls).toEqual([]);
 });
+
+test("confirming a clear prevents a pending file read from restoring its report", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.pendingFileReads = [];
+    window.FileReader = class {
+      result = null;
+      onload = null;
+      abort() {}
+      readAsText(file) {
+        this.file = file;
+        window.pendingFileReads.push(this);
+      }
+      finish(text) {
+        this.result = text;
+        this.onload?.();
+      }
+    };
+  });
+
+  await page.goto("/compare/");
+  await page.locator("#fileA").setInputFiles({
+    name: "report.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(human))
+  });
+  await expect.poll(() => page.evaluate(() => window.pendingFileReads.length)).toBe(1);
+
+  await page.getByRole("button", { name: "Clear Report A" }).click();
+  await page.getByRole("button", { name: "Confirm clearing Report A" }).click();
+  await page.evaluate(() => window.pendingFileReads[0].finish('{"late":true}'));
+
+  await expect(page.locator("#textA")).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Clear Report A" })).toBeHidden();
+});
+
+test("a newer file read replaces only the pending read in its own slot", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.pendingFileReads = [];
+    window.FileReader = class {
+      result = null;
+      onload = null;
+      abort() {}
+      readAsText(file) {
+        this.file = file;
+        window.pendingFileReads.push(this);
+      }
+      finish(text) {
+        this.result = text;
+        this.onload?.();
+      }
+    };
+  });
+
+  await page.goto("/compare/");
+  await page.locator("#fileA").setInputFiles({
+    name: "old.json",
+    mimeType: "application/json",
+    buffer: Buffer.from("{}")
+  });
+  await page.locator("#fileA").setInputFiles({
+    name: "new.json",
+    mimeType: "application/json",
+    buffer: Buffer.from("{}")
+  });
+  await page.locator("#fileB").setInputFiles({
+    name: "other.json",
+    mimeType: "application/json",
+    buffer: Buffer.from("{}")
+  });
+  await expect.poll(() => page.evaluate(() => window.pendingFileReads.length)).toBe(3);
+
+  await page.evaluate(() => {
+    window.pendingFileReads[0].finish("old A");
+    window.pendingFileReads[2].finish("report B");
+    window.pendingFileReads[1].finish("new A");
+  });
+  await expect(page.locator("#textA")).toHaveValue("new A");
+  await expect(page.locator("#textB")).toHaveValue("report B");
+});
