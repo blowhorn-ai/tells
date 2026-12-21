@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { summarizePointerMoves } from "../public/behavior-score.js";
 import { buildCheckRows } from "../public/checks-view-model.js";
 import { buildInteractionReport } from "../public/collect-interaction.js";
 import { scoreReport, withDerivedBehavior } from "../src/report-verdict.js";
@@ -273,5 +274,179 @@ describe("coverage", () => {
     const verdict = scoreReport({ server: { userAgent: "Mozilla/5.0 Chrome/120", ipIntel: { normalized: {} }, cloudflareBotManagement: { available: true, score: 90 } } });
     expect(verdict.coverage.checked).toEqual(["ip_intelligence", "managed_bot_score"]);
     expect(verdict.coverage.level).toBe("medium");
+  });
+});
+
+describe("behavior input classes (#121)", () => {
+  it("treats a long scroll-only session as inconclusive (behavior_no_input, 0 points, unchecked coverage)", () => {
+    const readingOnly = {
+      score: 0.4,
+      summary: {
+        elapsedMs: 5000,
+        eventCounts: { scroll: 3 },
+        pointerMoveSamples: 0,
+        pointerDistance: 0,
+        pointerSpeedStdDev: 0,
+        rafStdDev: 0,
+        touchEvents: 0
+      },
+      recentEvents: [
+        { type: "scroll", t: 800, x: 0, y: 120 },
+        { type: "scroll", t: 1600, x: 0, y: 280 },
+        { type: "scroll", t: 2400, x: 0, y: 420 }
+      ]
+    };
+
+    const verdict = scoreReport({ server, client: { behavior: readingOnly } });
+    expect(behaviorReason(verdict)).toMatchObject({
+      id: "behavior_no_input",
+      severity: "low",
+      points: 0
+    });
+    expect(verdict.reasons.map((r) => r.id)).not.toContain("behavior_score_low");
+    expect(verdict.reasons.map((r) => r.id)).not.toContain("behavior_score_borderline");
+    expect(verdict.score).toBe(100);
+    expect(verdict.classification).toBe("likely_human");
+    expect(verdict.coverage.unchecked).toContain("behavior");
+    expect(verdict.coverage.checked).not.toContain("behavior");
+  });
+
+  it("still scores a short scroll-only session (<= 3500ms)", () => {
+    const shortScroll = {
+      score: 0.9,
+      summary: {
+        elapsedMs: 2000,
+        eventCounts: { scroll: 2 },
+        pointerMoveSamples: 0,
+        pointerDistance: 0,
+        pointerSpeedStdDev: 0,
+        rafStdDev: 0,
+        touchEvents: 0
+      },
+      recentEvents: [
+        { type: "scroll", t: 500, x: 0, y: 100 },
+        { type: "scroll", t: 1200, x: 0, y: 200 }
+      ]
+    };
+
+    const verdict = scoreReport({ server, client: { behavior: shortScroll } });
+    expect(behaviorReason(verdict)).toMatchObject({
+      id: "behavior_score_borderline",
+      severity: "medium",
+      points: 12
+    });
+    expect(verdict.score).toBe(88);
+    expect(verdict.coverage.checked).toContain("behavior");
+  });
+
+  it("still scores a long session combining scroll with click or keydown", () => {
+    const scrollWithClick = {
+      score: 0.9,
+      summary: {
+        elapsedMs: 5000,
+        eventCounts: { scroll: 2, click: 1 },
+        pointerMoveSamples: 0,
+        pointerDistance: 0,
+        pointerSpeedStdDev: 0,
+        rafStdDev: 0,
+        touchEvents: 0
+      },
+      recentEvents: [
+        { type: "scroll", t: 700, x: 0, y: 120 },
+        { type: "click", t: 1200 },
+        { type: "scroll", t: 2000, x: 0, y: 240 }
+      ]
+    };
+    const scrollWithKey = {
+      score: 0.9,
+      summary: {
+        elapsedMs: 5000,
+        eventCounts: { scroll: 2, keydown: 1 },
+        pointerMoveSamples: 0,
+        pointerDistance: 0,
+        pointerSpeedStdDev: 0,
+        rafStdDev: 0,
+        touchEvents: 0
+      },
+      recentEvents: [
+        { type: "scroll", t: 700, x: 0, y: 120 },
+        { type: "keydown", t: 1200 },
+        { type: "scroll", t: 2000, x: 0, y: 240 }
+      ]
+    };
+
+    for (const behavior of [scrollWithClick, scrollWithKey]) {
+      const verdict = scoreReport({ server, client: { behavior } });
+      expect(behaviorReason(verdict)).toMatchObject({
+        id: "behavior_score_borderline",
+        severity: "medium",
+        points: 12
+      });
+      expect(verdict.coverage.checked).toContain("behavior");
+    }
+  });
+
+  it("keeps full credit for touch and mouse sessions", () => {
+    const touchEvents = [
+      { type: "pointerdown", t: 200, pointerType: "touch" },
+      { type: "pointerup", t: 280, pointerType: "touch" },
+      { type: "pointerdown", t: 500, pointerType: "touch" },
+      { type: "pointerup", t: 590, pointerType: "touch" },
+      { type: "scroll", t: 750, x: 0, y: 150 },
+      { type: "pointerdown", t: 1100, pointerType: "touch" },
+      { type: "pointerup", t: 1180, pointerType: "touch" },
+      { type: "pointerdown", t: 1500, pointerType: "touch" },
+      { type: "pointerup", t: 1580, pointerType: "touch" },
+      { type: "scroll", t: 1900, x: 0, y: 320 }
+    ];
+    const touchBehavior = {
+      score: 0.1,
+      summary: {
+        elapsedMs: 5000,
+        eventCounts: { pointerdown: 4, pointerup: 4, scroll: 2 },
+        pointerMoveSamples: 0,
+        pointerDistance: 0,
+        pointerSpeedStdDev: 0,
+        rafStdDev: 0,
+        touchEvents: 8
+      },
+      recentEvents: touchEvents
+    };
+
+    const mouseMoves = [
+      { type: "pointermove", t: 100, x: 0, y: 0 },
+      { type: "pointermove", t: 200, x: 20, y: 0 },
+      { type: "pointermove", t: 300, x: 50, y: 0 },
+      { type: "pointermove", t: 400, x: 75, y: 0 },
+      { type: "pointermove", t: 500, x: 130, y: 0 },
+      { type: "pointermove", t: 600, x: 170, y: 0 },
+      { type: "pointermove", t: 700, x: 230, y: 0 },
+      { type: "pointermove", t: 800, x: 300, y: 0 }
+    ];
+    const mousePointer = summarizePointerMoves(mouseMoves);
+    const mouseBehavior = {
+      score: 0.1,
+      summary: {
+        elapsedMs: 5000,
+        eventCounts: { pointermove: 8, click: 1, scroll: 1 },
+        ...mousePointer,
+        rafStdDev: 0,
+        touchEvents: 0
+      },
+      recentEvents: [
+        ...mouseMoves,
+        { type: "click", t: 900 },
+        { type: "scroll", t: 1200, x: 0, y: 120 }
+      ]
+    };
+
+    for (const behavior of [touchBehavior, mouseBehavior]) {
+      const derived = withDerivedBehavior({ behavior });
+      expect(derived.behavior.score).toBeGreaterThanOrEqual(0.5);
+      const verdict = scoreReport({ server, client: { behavior } });
+      expect(behaviorReason(verdict)).toBeUndefined();
+      expect(verdict.score).toBe(100);
+      expect(verdict.coverage.checked).toContain("behavior");
+    }
   });
 });
