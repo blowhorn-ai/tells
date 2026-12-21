@@ -730,19 +730,27 @@
       const k = S / DESIGN_SIZE;
       const half = S / 2;
       const pw = Math.max(S, (S * adv.pillRatio) / 100);
-      const sep = (pw + Math.max(0, adv.gap) * k) / 2;
       const hs = Math.min(1, hk);
+
+      // The stage is anchored to the head's right edge (the textarea's
+      // right edge), so the resting circle sits at the stage's right edge
+      // and the expanded pills fill the stage opening leftward: Confirm
+      // flush left, Cancel flush right, both starting from the resting
+      // circle. Nothing ever paints outside the stage/card.
+      const restCx = W - half;
+      const aOpenCx = pw / 2;
+      const bOpenCx = W - pw / 2;
 
       let tx = 0, ty = 0;
       if (sim.ptr.inside && !still) {
-        tx = clamp((sim.ptr.x - W / 2) / Math.max(1, W / 2), -1, 1);
+        tx = clamp((sim.ptr.x - restCx) / Math.max(1, W / 2), -1, 1);
         ty = clamp((sim.ptr.y - H / 2) / Math.max(1, H / 2), -1, 1);
       }
       const kp = 1 - Math.exp(-dt * 5);
       sim.px += (tx - sim.px) * kp;
       sim.py += (ty - sim.py) * kp;
       const pullPx = (Math.max(0, adv.pull) / 100) * S * 0.5 * hk;
-      const cx = W / 2 + sim.px * pullPx;
+      const pullX = sim.px * pullPx;
       const cy = H / 2 + adv.offsetY * k + sim.py * pullPx * 0.6;
 
       const pa = clamp(sim.pa, 0, 1);
@@ -754,13 +762,13 @@
       const pressA = 1 - 0.04 * sim.dA;
       const pressB = 1 - 0.04 * sim.dB;
       const A = {
-        cx: cx - sep * pa,
+        cx: lerp(restCx, aOpenCx, pa) + pullX,
         cy,
         hw: lerp(half, pw / 2, pa) * (1 + bu * wA) * pressA,
         hh: half * (1 - sq * wA) * pressA,
       };
       const B = {
-        cx: lerp(A.cx, cx + sep, pb),
+        cx: lerp(A.cx - pullX, bOpenCx, pb) + pullX,
         cy,
         hw: lerp(half * 0.4, pw / 2, pb) * (1 + bu * wB) * pressB,
         hh: half * lerp(0.4, 1, pb) * (1 - sq * wB) * pressB,

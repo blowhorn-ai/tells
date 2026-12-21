@@ -1784,15 +1784,17 @@ input:focus {
 .gooey-delete-confirm .gooey-trigger {
   /* The global button rule's backdrop-filter would repaint the card inside
      this box, so kill it (and any background) outright. The live trigger is
-     sized to the resting circle only — the stage centre — not the stage. */
-  left: 50% !important;
+     sized to the resting circle only — at the stage's right edge, flush
+     with the textarea's right edge (the stage is anchored right: 0) — not
+     the whole stage. The JS draws the resting circle at the same spot. */
+  left: auto !important;
   top: 50% !important;
-  right: auto !important;
+  right: 0 !important;
   bottom: auto !important;
   width: var(--gooey-size) !important;
   height: var(--gooey-size) !important;
   min-height: var(--gooey-size) !important;
-  transform: translate(-50%, -50%);
+  transform: translateY(-50%);
   border-radius: 50%;
   background: transparent !important;
   backdrop-filter: none !important;
@@ -1824,7 +1826,7 @@ input:focus {
 
 .gooey-delete-confirm.gooey-is-static .gooey-trigger {
   top: 50% !important;
-  right: calc(50% - var(--gooey-size) / 2) !important;
+  right: 0 !important;
   bottom: auto !important;
   left: auto !important;
   width: var(--gooey-size) !important;
