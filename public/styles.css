@@ -748,7 +748,8 @@ h3 {
 .share-note p:last-child { margin-bottom: 0; }
 
 button,
-.site-cta {
+.site-cta,
+a.button-secondary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -790,12 +791,14 @@ button {
 }
 
 button:hover:not(:disabled):not([aria-disabled="true"]),
-.site-cta:hover {
+.site-cta:hover,
+a.button-secondary:hover {
   border-color: var(--line-strong);
 }
 
 button:focus-visible,
-.site-cta:focus-visible {
+.site-cta:focus-visible,
+a.button-secondary:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
@@ -1474,7 +1477,8 @@ input:focus {
 
   .summary-panel { grid-template-columns: 1fr; }
 
-  .actions button { flex: 1 1 140px; }
+  .actions button,
+  .actions > a.button-secondary { flex: 1 1 140px; }
   .actions > button:first-child { flex-basis: 100%; }
 
   .kv { grid-template-columns: 1fr; }
