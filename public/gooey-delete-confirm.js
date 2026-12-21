@@ -44,7 +44,7 @@
     squash: 3,        // press squash as %
     pull: 4,          // cursor pull as %
     hover: 50,        // hover highlight as %
-    borderWidth: 1,   // border width
+    borderWidth: 3.57, // border width as % of size (1px at the 28px reference)
     shade: 30,        // shade factor
     highlight: 60,    // highlight factor
     shadowAlpha: 8,   // shadow alpha %
@@ -815,7 +815,7 @@
         gl.uniform3f(loc.uTopB, topB[0], topB[1], topB[2]);
         gl.uniform3f(loc.uEdge, edge[0], edge[1], edge[2]);
         gl.uniform4f(loc.uBg, 0, 0, 0, 0); // TRANSPARENT background
-        gl.uniform1f(loc.uBorder, Math.max(0, adv.borderWidth) * dpr);
+        gl.uniform1f(loc.uBorder, (S * Math.max(0, adv.borderWidth)) / 100 * dpr);
         gl.uniform3f(loc.uShadow, adv.shadowY * k * dpr, Math.max(0, adv.shadowBlur) * k * dpr, clamp(adv.shadowAlpha / 100, 0, 1));
         gl.uniform2f(loc.uLook, adv.shade / 30, adv.highlight / 60);
         gl.clearColor(0, 0, 0, 0);

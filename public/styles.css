@@ -1743,7 +1743,7 @@ input:focus {
    changing the variable alone rescales the effect. Stage ratios mirror the
    JS PARAMS: width (2 * pillRatio + gap) / 100 = 4.8, height stageHeight. */
 .compare-slot {
-  --gooey-size: 28px;
+  --gooey-size: 32px;
 }
 
 .compare-slot-head {
@@ -1765,10 +1765,49 @@ input:focus {
   transform: translateY(-50%);
   width: calc(var(--gooey-size) * 4.8);
   height: calc(var(--gooey-size) * 1.4);
+  /* The stage area itself paints nothing: the cream card shows through.
+     Only the actual controls (trigger circle, pill buttons) take pointer
+     events, so the invisible stage never blocks the textarea below. */
+  background: transparent;
+  pointer-events: none;
+}
+
+.gooey-delete-confirm .gooey-canvas {
+  background: transparent;
+  pointer-events: none;
 }
 
 .gooey-delete-confirm button {
   min-height: 0;
+}
+
+.gooey-delete-confirm .gooey-trigger {
+  /* The global button rule's backdrop-filter would repaint the card inside
+     this box, so kill it (and any background) outright. The live trigger is
+     sized to the resting circle only — the stage centre — not the stage. */
+  left: 50% !important;
+  top: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: var(--gooey-size) !important;
+  height: var(--gooey-size) !important;
+  min-height: var(--gooey-size) !important;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  pointer-events: auto;
+}
+
+.gooey-delete-confirm .gooey-pills {
+  pointer-events: none !important;
+}
+
+.gooey-delete-confirm .gooey-pill {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  pointer-events: auto !important;
 }
 
 .gooey-delete-confirm button:focus-visible {
