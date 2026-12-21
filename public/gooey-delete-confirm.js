@@ -5,7 +5,7 @@
  * Ported for Blowhorn Tells compare page: no React, no Framer, no external fonts, brand tokens only.
  *
  * Tells compare-page trial: reused as-is except the integration points the
- * compare page needs — size comes from the --gooey-size CSS variable, colours
+ * compare page needs - size comes from the --gooey-size CSS variable, colours
  * are read from inside the (cream) card, there is no demo auto-cycle, and a
  * confirmed delete dispatches a `gooey-delete-confirm` event on the mount.
  */
