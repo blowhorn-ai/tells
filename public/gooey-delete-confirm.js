@@ -1,15 +1,13 @@
 /**
- * Gooey Delete Confirm — Originkit component ported to vanilla JS
+ * Gooey Delete Confirm - Originkit component ported to vanilla JS
  * Original: https://www.originkit.dev/functional/gooey-delete-confirm
- * Originkit terms: free component library; attribution requested.
- * License terms could not be confirmed from the OriginKit site (Next.js app shell).
- * Ported for Blowhorn site: no React, no Framer, no external fonts, brand tokens only.
+ * License: https://www.originkit.dev/docs/licensing
+ * Ported for Blowhorn Tells compare page: no React, no Framer, no external fonts, brand tokens only.
  *
  * Tells compare-page trial: reused as-is except the integration points the
  * compare page needs — size comes from the --gooey-size CSS variable, colours
  * are read from inside the (cream) card, there is no demo auto-cycle, and a
  * confirmed delete dispatches a `gooey-delete-confirm` event on the mount.
- * Local only: the Originkit license terms above are unconfirmed.
  */
 
 (() => {

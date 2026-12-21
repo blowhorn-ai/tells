@@ -8,12 +8,13 @@ const slots = {
   B: { file: $("#fileB"), text: $("#textB"), gooey: $("#gooeyDeleteB") }
 };
 
-// Initial result placeholders, matching compare/index.html. Restored when a
-// confirmed clear makes the last comparison stale.
+// Result placeholders captured from compare/index.html on load, so they can
+// never drift from the markup. Restored when a confirmed clear makes the last
+// comparison stale.
 const emptyResults = {
-  verdict: `<p class="muted">Label, score and reasons appear here.</p>`,
-  checks: `<p class="muted">Status and summary for each check that differs.</p>`,
-  flags: `<p class="muted">The same flag groups the result page shows on the verdict card.</p>`
+  verdict: $("#verdictDiff").innerHTML,
+  checks: $("#checkDiff").innerHTML,
+  flags: $("#flagDiff").innerHTML
 };
 
 // The Gooey button is shown only while its box has content (pasted, typed,
