@@ -458,15 +458,13 @@ export function scoreReport(
   if (report.client) {
     if (behavior == null) {
       penalize(25, "behavior_evidence_invalid", "high", "Behavior evidence was missing, malformed or inconsistent and was not scored.");
+    } else if (isNoInputRun(behavior.summary)) {
+      // A run with no input at all or only scroll events is inconclusive behaviour
+      // evidence, reported on its own and costing no points. Low and borderline bands
+      // apply only when pointer, key, or touch input was observed (or under 3.5s).
+      penalize(0, "behavior_no_input", "low", "No pointer or key input was observed during the run.", behavior.summary);
     } else if (behavior.score < 0.25) {
-      // A run with no input at all is not automated input: it is inconclusive behaviour
-      // evidence, reported on its own and costing no points. behavior_score_low is only
-      // for input that was actually observed and looks automated.
-      if (isNoInputRun(behavior.summary)) {
-        penalize(0, "behavior_no_input", "low", "No pointer or key input was observed during the run.", behavior.summary);
-      } else {
-        penalize(25, "behavior_score_low", "high", "Behavior score is very low.", behavior.summary);
-      }
+      penalize(25, "behavior_score_low", "high", "Behavior score is very low.", behavior.summary);
     } else if (behavior.score < 0.5) {
       penalize(12, "behavior_score_borderline", "medium", "Behavior score is borderline.", behavior.summary);
     }
@@ -534,11 +532,19 @@ export function verdictLine({ score, classification, coverage, reasons }) {
   return `${word}: ${score}/100, ${found}; ${evidence}.`;
 }
 
-// A run long enough to have shown input, with zero input events observed. This is the same
-// boundary scoreBehavior uses to force the behaviour score to 0.03: under 3.5s a still run
-// simply had no time to show input yet.
+// A run long enough to have shown input with zero input events observed, or a
+// reading-only session with scroll events and no pointermove, pointerdown, click,
+// keydown, or touch input. Under 3.5s a still or brief scroll run simply had no time yet.
 function isNoInputRun(summary) {
-  return summary?.elapsedMs > 3500 && Object.keys(summary.eventCounts || {}).length === 0;
+  if (!(summary?.elapsedMs > 3500)) return false;
+  const counts = summary.eventCounts || {};
+  if (Object.keys(counts).length === 0) return true;
+  return (summary.touchEvents || 0) === 0
+    && (counts.scroll || 0) > 0
+    && !(counts.pointermove || 0)
+    && !(counts.pointerdown || 0)
+    && !(counts.click || 0)
+    && !(counts.keydown || 0);
 }
 
 // The client's score is ignored. The summary and the posted event tail are scored with the same

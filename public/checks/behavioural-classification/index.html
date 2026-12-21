@@ -58,7 +58,7 @@
       <h2>How the result is decided</h2>
       <ul>
           <li><strong>Pass:</strong> A score of 0.5 or better. A short, still visit scores lower than an active one; that is the measure working, not an accusation.</li>
-          <li><strong>Warning:</strong> A score from 0.25 to 0.5: borderline texture. A run with no input observed also warns, as no input, not as automated input.</li>
+          <li><strong>Warning:</strong> A score from 0.25 to 0.5: borderline texture. A run over 3.5s with no input observed or scroll-only reading (no pointer, key or touch input) also warns, as no input, not as automated input.</li>
           <li><strong>Fail:</strong> A behaviour score under 0.25 on input that was actually observed, or evidence that is missing or does not hold together.</li>
           <li><strong>Not available:</strong> Behaviour evidence was not collected in this run.</li>
       </ul>
@@ -76,7 +76,7 @@
 
     <section class="panel card card-paper">
       <h2>Note</h2>
-      <p>The row shipped in v0.2.0. behavior_evidence_invalid was added in v0.3.3 when the Worker started deriving the behaviour score (#35, #38). behavior_no_input was added in master for #83: a run over 3.5s with no input observed is reported as no input, not as automated input, and costs no points.</p>
+      <p>The row shipped in v0.2.0. behavior_evidence_invalid was added in v0.3.3 when the Worker started deriving the behaviour score (#35, #38). behavior_no_input was added in master for #83 and extended in #121: a run over 3.5s with no input observed, or a scroll-only reading session with no pointer, key or touch input, is reported as no input, not as automated input, and costs no points.</p>
     </section>
   </main>
 
