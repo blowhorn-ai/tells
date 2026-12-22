@@ -415,28 +415,44 @@ test.describe("check status filters", () => {
 
   async function routeReport(page, transform) {
     let callCount = 0;
+    let baseReport = null;
     await page.route("**/api/report", async (route) => {
       callCount += 1;
-      const response = await route.fetch();
-      const report = await response.json();
-      const updated = transform(report, callCount) || report;
+      const postedClient = route.request().postDataJSON();
+      if (!baseReport) {
+        const response = await route.fetch();
+        baseReport = normalizeBaseReport(await response.json());
+      }
+      const updated = transform(structuredClone(baseReport), callCount, postedClient) || structuredClone(baseReport);
       await route.fulfill({
-        status: response.status(),
+        status: 200,
         contentType: "application/json",
         body: JSON.stringify(updated)
       });
     });
   }
 
+  function normalizeBaseReport(report) {
+    return {
+      ...report,
+      client: {
+        ...report.client,
+        behavior: { ...report.client?.behavior, score: 100 },
+        workers: { webWorker: null, iframe: null, serviceWorker: null }
+      },
+      verdict: {
+        ...report.verdict,
+        reasons: []
+      }
+    };
+  }
+
   function makeDeterministicReport(report, { warnReasons = [], failReasons = [] } = {}) {
-    const baseReasons = (report.verdict?.reasons || []).filter(
-      (r) => !["navigator_webdriver", "webgl_missing", "proxy_headers", "behavior_score_borderline"].includes(r.id)
-    );
     return {
       ...report,
       verdict: {
         ...report.verdict,
-        reasons: [...baseReasons, ...warnReasons, ...failReasons]
+        reasons: [...warnReasons, ...failReasons]
       }
     };
   }
@@ -491,13 +507,11 @@ test.describe("check status filters", () => {
   });
 
   test("shows zero-match empty state, empty-group notes, and resets cleanly", async ({ page }) => {
-    await routeReport(page, (report) => ({
-      ...report,
-      verdict: {
-        ...report.verdict,
-        reasons: (report.verdict?.reasons || []).filter((r) => r.severity === "high")
-      }
-    }));
+    await routeReport(page, (report) =>
+      makeDeterministicReport(report, {
+        failReasons: [{ id: "navigator_webdriver", severity: "high", points: 35, message: "WebDriver present" }]
+      })
+    );
 
     await page.goto("/");
     const warnBtn = page.locator('#checksFilters [data-status-filter="warn"]');
@@ -559,22 +573,13 @@ test.describe("check status filters", () => {
   });
 
   test("updates counts and results after completing the interaction test", async ({ page }) => {
-    await routeReport(page, (report) => {
-      // Ensure Interaction is Not available before completion, and Pass once completed.
-      const completed = report.client?.interaction?.task?.completed === true;
-      const reasons = (report.verdict?.reasons || []).filter((r) => !r.id.startsWith("int_"));
-      return {
-        ...report,
-        client: {
-          ...report.client,
-          interaction: {
-            ...report.client?.interaction,
-            task: { ...report.client?.interaction?.task, completed }
-          }
-        },
-        verdict: { ...report.verdict, reasons }
-      };
-    });
+    await routeReport(page, (report, _call, postedClient) => ({
+      ...report,
+      client: {
+        ...report.client,
+        interaction: postedClient?.interaction || report.client?.interaction
+      }
+    }));
 
     await page.goto("/");
     const passBtn = page.locator('#checksFilters [data-status-filter="pass"]');
@@ -592,8 +597,7 @@ test.describe("check status filters", () => {
 
     await expect(page.locator("#challengeStatus")).toContainText("Interaction test complete. The verdict is shown above.", { timeout: 20_000 });
     await expect(naBtn.locator("[data-filter-count]")).toHaveText(String(initialNa - 1));
-    const updatedPass = Number(await passBtn.locator("[data-filter-count]").textContent());
-    expect(updatedPass).toBeGreaterThanOrEqual(initialPass + 1);
+    await expect(passBtn.locator("[data-filter-count]")).toHaveText(String(initialPass + 1));
     await passBtn.click();
     await expect(page.locator("#checks .check-name", { hasText: "Interaction" })).toBeVisible();
   });
