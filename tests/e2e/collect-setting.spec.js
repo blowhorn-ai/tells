@@ -15,3 +15,26 @@ for (const width of [320, 883, 1440]) {
     expect(Math.abs((box.top + box.bottom) / 2 - (text.top + text.bottom) / 2)).toBeLessThanOrEqual(3);
   });
 }
+
+test("opting out still sends the collection header when browser storage is blocked", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      get() { throw new DOMException("Storage access denied", "SecurityError"); }
+    });
+  });
+  const isReport = (response) => response.request().method() === "POST" && response.url().endsWith("/api/report");
+  const initial = page.waitForResponse(isReport);
+  await page.goto("/");
+  await initial;
+
+  const run = page.locator("#runBtn");
+  await expect(run).toBeEnabled();
+  await page.locator("#collectToggle").uncheck();
+  await expect(page.locator("#collectNote")).toContainText("Not kept.");
+
+  const next = page.waitForResponse(isReport);
+  await run.click();
+  const response = await next;
+  expect(response.request().headers()["x-tells-collect"]).toBe("off");
+});
