@@ -7,6 +7,8 @@ export const RUN_HEADER = "X-Tells-Run";
 
 const STORAGE_KEY = "tells.collect";
 let runId = null;
+let collectionSetting = null;
+let pageOnly = false;
 
 export function currentRunId() {
   if (!runId) runId = crypto.randomUUID();
@@ -19,11 +21,13 @@ export function newRunId() {
 }
 
 function storedSetting() {
+  if (pageOnly) return collectionSetting;
   try {
-    return localStorage.getItem(STORAGE_KEY);
+    collectionSetting = localStorage.getItem(STORAGE_KEY);
   } catch (_) {
-    return null;
+    // Keep the last choice if storage becomes unavailable during this visit.
   }
+  return collectionSetting;
 }
 
 export function isCollectionOn() {
@@ -33,10 +37,13 @@ export function isCollectionOn() {
 
 // Turning collection off also asks the server to remove the copy of the run already posted on this page.
 export async function setCollection(on) {
+  collectionSetting = on ? "on" : "off";
   try {
-    localStorage.setItem(STORAGE_KEY, on ? "on" : "off");
+    localStorage.setItem(STORAGE_KEY, collectionSetting);
+    pageOnly = false;
   } catch (_) {
-    // Storage blocked: the setting then holds for this page only.
+    // The choice holds for this page. A stale stored value must not override it.
+    pageOnly = true;
   }
   if (!on && runId) {
     try {
