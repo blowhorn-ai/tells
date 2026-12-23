@@ -86,9 +86,10 @@ export default {
 
       if (url.pathname === "/api/report" && request.method === "POST") {
         const rawClient = await readJsonBody(request, 192 * 1024);
-        // The readings are an object. A scalar, array, or empty body would echo back as a client that
-        // fails schemas/report.schema.json, so refuse it the way malformed JSON is refused.
-        if (!rawClient || typeof rawClient !== "object" || Array.isArray(rawClient)) {
+        // The readings are an object, or absent: an empty body scores with a null client, which the
+        // schema allows. A scalar or array would echo back as a client that fails
+        // schemas/report.schema.json, so refuse it the way malformed JSON is refused.
+        if (rawClient !== null && (typeof rawClient !== "object" || Array.isArray(rawClient))) {
           throw new HttpError(400, "Report body must be a JSON object");
         }
         const body = await scorePostedReadings(request, env, rawClient);
