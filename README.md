@@ -6,7 +6,7 @@ It runs at [tells.blowhorn.ai](https://tells.blowhorn.ai) as one Cloudflare Work
 
 ## Harness read path
 
-Read the finished report from the page. The Raw report panel, `pre#jsonOut` with `[data-tells-report="raw"]`, is the full `/api/report` response as JSON text. Parse that text. The interaction report is at `/client/interaction`, and its check statuses are the ones the server derived. It is complete when `/client/interaction/task/completed` is true. Before Submit, that element holds `No report yet.` or a report whose interaction is not completed.
+Read the finished report from the page. The Checks performed section filters by status (All, Pass, Warning, Fail, Not available) with live counts; filtering is display-only and does not change the report, scoring, or exports. The Raw report panel, `pre#jsonOut` with `[data-tells-report="raw"]`, is the full `/api/report` response as JSON text. Parse that text. The interaction report is at `/client/interaction`, and its check statuses are the ones the server derived. It is complete when `/client/interaction/task/completed` is true. Before Submit, that element holds `No report yet.` or a report whose interaction is not completed.
 
 ## What it checks
 
