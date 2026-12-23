@@ -1504,21 +1504,78 @@ input:focus {
 /* Checks performed has no card of its own: the heading and key sit on the page, the groups are the cards. */
 .checks-section { margin-bottom: 24px; }
 
-.check-legend {
+.check-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 16px;
-  margin: 0 0 12px;
-  padding: 0;
-  list-style: none;
-  color: var(--muted);
-  font-size: 0.82rem;
+  gap: 8px;
+  margin: 0 0 14px;
 }
 
-.check-legend li {
+.check-filter {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--glass-fill);
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.2;
+  transition: none;
+}
+
+.check-filter:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.check-filter[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--surface-tint);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.check-filter-count {
+  color: var(--ink-muted);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.check-filter[aria-pressed="true"] .check-filter-count {
+  color: var(--ink);
+}
+
+.check-empty-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--glass-fill);
+}
+
+.check-empty-state p {
+  margin: 0;
+}
+
+.check-filter-reset {
+  min-height: 44px;
+  padding: 6px 14px;
+  font-size: 0.84rem;
+}
+
+.check-group-empty {
+  margin: 8px 0 2px;
+  font-size: 0.88rem;
 }
 
 .check-icon {

@@ -350,3 +350,307 @@ test.describe("independent panel controls", () => {
     expect(await expandAll.evaluate((el) => getComputedStyle(el).cursor)).not.toBe("not-allowed");
   });
 });
+
+for (const colorScheme of ["dark", "light"]) {
+  for (const width of [320, 390, 768, 1280, 1440]) {
+    test.describe(`check status filters layout at ${width}px, ${colorScheme} theme`, () => {
+      test.use({ viewport: { width, height: 800 }, colorScheme });
+
+      test("filter buttons fit without overflow, meet touch size, and pass WCAG AA", async ({ page }) => {
+        await page.goto("/");
+        const buttons = page.locator("#checksFilters .check-filter");
+        await expect(buttons).toHaveCount(5);
+        await expect(buttons.first()).toBeEnabled({ timeout: 20_000 });
+
+        const metrics = await page.evaluate(() => {
+          const viewport = document.documentElement.clientWidth;
+          const filters = [...document.querySelectorAll("#checksFilters .check-filter")];
+          return {
+            pageOverflow: document.documentElement.scrollWidth - viewport,
+            buttons: filters.map((btn) => {
+              const rect = btn.getBoundingClientRect();
+              return {
+                label: btn.dataset.statusFilter,
+                height: rect.height,
+                right: rect.right,
+                exceedsViewport: rect.right > viewport + 0.5
+              };
+            })
+          };
+        });
+
+        expect(metrics.pageOverflow).toBeLessThanOrEqual(0);
+        for (const btn of metrics.buttons) {
+          expect(btn.height, btn.label).toBeGreaterThanOrEqual(44);
+          expect(btn.exceedsViewport, btn.label).toBe(false);
+        }
+
+        // Check WCAG AA contrast in both default (All) and another selected filter state.
+        for (const filter of ["all", "fail", "na"]) {
+          await page.locator(`#checksFilters [data-status-filter="${filter}"]`).click();
+          const textContrast = await page.evaluate(contrastOf, [
+            "#checksFilters .check-filter",
+            "#checksFilters .check-filter-count"
+          ]);
+          const iconContrast = await page.evaluate(contrastOf, ["#checksFilters .check-filter .check-icon"]);
+          for (const item of textContrast) {
+            expect(item.ratio, `${filter} ${item.selector} "${item.text}"`).toBeGreaterThanOrEqual(4.5);
+          }
+          for (const item of iconContrast) {
+            expect(item.ratio, `${filter} ${item.selector} "${item.text}"`).toBeGreaterThanOrEqual(3);
+          }
+        }
+      });
+    });
+  }
+}
+
+test.describe("check status filters", () => {
+  const STATUS_FILTERS = [
+    { key: "pass", word: "Pass" },
+    { key: "warn", word: "Warning" },
+    { key: "fail", word: "Fail" },
+    { key: "na", word: "Not available" }
+  ];
+
+  async function routeReport(page, transform) {
+    let callCount = 0;
+    let baseReport = null;
+    await page.route("**/api/report", async (route) => {
+      callCount += 1;
+      const postedClient = route.request().postDataJSON();
+      if (!baseReport) {
+        const response = await route.fetch();
+        baseReport = normalizeBaseReport(await response.json());
+      }
+      const updated = transform(structuredClone(baseReport), callCount, postedClient) || structuredClone(baseReport);
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(updated)
+      });
+    });
+  }
+
+  function normalizeBaseReport(report) {
+    return {
+      ...report,
+      client: {
+        ...report.client,
+        behavior: { ...report.client?.behavior, score: 100 },
+        workers: { webWorker: null, iframe: null, serviceWorker: null }
+      },
+      verdict: {
+        ...report.verdict,
+        reasons: []
+      }
+    };
+  }
+
+  function makeDeterministicReport(report, { warnReasons = [], failReasons = [] } = {}) {
+    return {
+      ...report,
+      verdict: {
+        ...report.verdict,
+        reasons: [...warnReasons, ...failReasons]
+      }
+    };
+  }
+
+  test("shows all checks by default with accurate counts and filters by every status", async ({ page }) => {
+    await routeReport(page, (report) =>
+      makeDeterministicReport(report, {
+        warnReasons: [{ id: "webgl_missing", severity: "medium", points: 5, message: "WebGL missing" }],
+        failReasons: [{ id: "navigator_webdriver", severity: "high", points: 35, message: "WebDriver present" }]
+      })
+    );
+
+    await page.goto("/");
+    const allBtn = page.locator('#checksFilters [data-status-filter="all"]');
+    await expect(allBtn).toBeEnabled({ timeout: 20_000 });
+    await expect(allBtn).toHaveAttribute("aria-pressed", "true");
+
+    const allItems = page.locator("#checks .check-item");
+    const totalCount = await allItems.count();
+    expect(totalCount).toBeGreaterThanOrEqual(12);
+    await expect(allBtn.locator("[data-filter-count]")).toHaveText(String(totalCount));
+
+    const expectedCounts = {};
+    for (const { key, word } of STATUS_FILTERS) {
+      const matching = await page.locator("#checks .check-item .check-state").evaluateAll(
+        (nodes, target) => nodes.filter((n) => n.textContent.trim() === target).length,
+        word
+      );
+      expectedCounts[key] = matching;
+      await expect(page.locator(`#checksFilters [data-status-filter="${key}"] [data-filter-count]`)).toHaveText(String(matching));
+      expect(matching, `expected >= 1 ${word} check in fixture`).toBeGreaterThanOrEqual(1);
+    }
+    expect(expectedCounts.pass + expectedCounts.warn + expectedCounts.fail + expectedCounts.na).toBe(totalCount);
+
+    for (const { key, word } of STATUS_FILTERS) {
+      const btn = page.locator(`#checksFilters [data-status-filter="${key}"]`);
+      await btn.click();
+      await expect(btn).toHaveAttribute("aria-pressed", "true");
+      await expect(allBtn).toHaveAttribute("aria-pressed", "false");
+      await expect(allItems).toHaveCount(expectedCounts[key]);
+
+      const renderedWords = await page.locator("#checks .check-item .check-state").allTextContents();
+      expect(renderedWords.every((w) => w.trim() === word)).toBe(true);
+      await expect(page.locator("#checksFilterStatus")).toContainText(String(expectedCounts[key]));
+    }
+
+    // Reset back to All.
+    await allBtn.click();
+    await expect(allBtn).toHaveAttribute("aria-pressed", "true");
+    await expect(allItems).toHaveCount(totalCount);
+    await expect(page.locator("#checksFilterStatus")).toHaveText(`Showing all ${totalCount} checks.`);
+  });
+
+  test("shows zero-match empty state, empty-group notes, and resets cleanly", async ({ page }) => {
+    await routeReport(page, (report) =>
+      makeDeterministicReport(report, {
+        failReasons: [{ id: "navigator_webdriver", severity: "high", points: 35, message: "WebDriver present" }]
+      })
+    );
+
+    await page.goto("/");
+    const warnBtn = page.locator('#checksFilters [data-status-filter="warn"]');
+    await expect(warnBtn).toBeEnabled({ timeout: 20_000 });
+    await expect(warnBtn.locator("[data-filter-count]")).toHaveText("0");
+
+    await warnBtn.click();
+    await expect(warnBtn).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#checks .check-item")).toHaveCount(0);
+    await expect(page.locator(".check-empty-state")).toBeVisible();
+    await expect(page.locator(".check-empty-state")).toContainText("No checks match the Warning filter.");
+
+    // All three group headings and anchors remain attached with empty-group explanations.
+    for (const group of ["automation", "behavior", "fingerprint"]) {
+      await expect(page.locator(`#checks-${group}`)).toBeAttached();
+      await expect(page.locator(`#checks-${group} .check-group-empty`)).toContainText("No warning checks in this group.");
+    }
+
+    await page.locator("[data-filter-reset]").click();
+    const allBtn = page.locator('#checksFilters [data-status-filter="all"]');
+    await expect(allBtn).toHaveAttribute("aria-pressed", "true");
+    await expect(allBtn).toBeFocused();
+    await expect(page.locator(".check-empty-state")).toHaveCount(0);
+    expect(await page.locator("#checks .check-item").count()).toBeGreaterThanOrEqual(12);
+  });
+
+  test("recalculates counts on inspection rerun while preserving selected filter", async ({ page }) => {
+    await routeReport(page, (report, call) => {
+      if (call === 1) {
+        return makeDeterministicReport(report, {
+          warnReasons: [{ id: "webgl_missing", severity: "medium", points: 5, message: "WebGL missing" }],
+          failReasons: [{ id: "navigator_webdriver", severity: "high", points: 35, message: "WebDriver present" }]
+        });
+      }
+      // Second run: add an extra warn reason and remove navigator_webdriver.
+      return makeDeterministicReport(report, {
+        warnReasons: [
+          { id: "webgl_missing", severity: "medium", points: 5, message: "WebGL missing" },
+          { id: "proxy_headers", severity: "medium", points: 10, message: "Extra proxy headers" }
+        ]
+      });
+    });
+
+    await page.goto("/");
+    const warnBtn = page.locator('#checksFilters [data-status-filter="warn"]');
+    await expect(warnBtn).toBeEnabled({ timeout: 20_000 });
+    const initialWarn = Number(await warnBtn.locator("[data-filter-count]").textContent());
+
+    await warnBtn.click();
+    await expect(warnBtn).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#checks .check-item")).toHaveCount(initialWarn);
+
+    await page.locator("#runBtn").click();
+    await expect(page.locator("#runBtn")).toBeEnabled({ timeout: 20_000 });
+    await expect(warnBtn).toHaveAttribute("aria-pressed", "true");
+    const updatedWarn = Number(await warnBtn.locator("[data-filter-count]").textContent());
+    expect(updatedWarn).toBe(initialWarn + 1);
+    await expect(page.locator("#checks .check-item")).toHaveCount(updatedWarn);
+  });
+
+  test("updates counts and results after completing the interaction test", async ({ page }) => {
+    await routeReport(page, (report, _call, postedClient) => ({
+      ...report,
+      client: {
+        ...report.client,
+        interaction: postedClient?.interaction || report.client?.interaction
+      }
+    }));
+
+    await page.goto("/");
+    const passBtn = page.locator('#checksFilters [data-status-filter="pass"]');
+    const naBtn = page.locator('#checksFilters [data-status-filter="na"]');
+    await expect(passBtn).toBeEnabled({ timeout: 20_000 });
+
+    const initialPass = Number(await passBtn.locator("[data-filter-count]").textContent());
+    const initialNa = Number(await naBtn.locator("[data-filter-count]").textContent());
+
+    await page.locator('[data-tells-target="start"]').click();
+    const input = page.locator('[data-tells-target="phrase"]');
+    await expect(input).toBeEnabled();
+    await input.fill("tells check 42");
+    await page.locator('[data-tells-target="submit"]').click();
+
+    await expect(page.locator("#challengeStatus")).toContainText("Interaction test complete. The verdict is shown above.", { timeout: 20_000 });
+    await expect(naBtn.locator("[data-filter-count]")).toHaveText(String(initialNa - 1));
+    await expect(passBtn.locator("[data-filter-count]")).toHaveText(String(initialPass + 1));
+    await passBtn.click();
+    await expect(page.locator("#checks .check-name", { hasText: "Interaction" })).toBeVisible();
+  });
+
+  test("supports keyboard activation, verdict navigation, expandable details, and keeps JSON export unchanged", async ({ page }) => {
+    await routeReport(page, (report) =>
+      makeDeterministicReport(report, {
+        failReasons: [{ id: "navigator_webdriver", severity: "high", points: 35, message: "WebDriver present" }]
+      })
+    );
+
+    await page.goto("/");
+    const allBtn = page.locator('#checksFilters [data-status-filter="all"]');
+    const failBtn = page.locator('#checksFilters [data-status-filter="fail"]');
+    await expect(allBtn).toBeEnabled({ timeout: 20_000 });
+
+    const rawJsonBefore = await page.locator("#jsonOut").textContent();
+
+    // Keyboard navigation and focus visibility.
+    await allBtn.focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(failBtn).toBeFocused();
+    const outlineStyle = await failBtn.evaluate((el) => getComputedStyle(el).outlineStyle);
+    expect(outlineStyle).not.toBe("none");
+
+    await page.keyboard.press("Enter");
+    await expect(failBtn).toHaveAttribute("aria-pressed", "true");
+
+    // Space also activates filter buttons.
+    await allBtn.focus();
+    await page.keyboard.press("Space");
+    await expect(allBtn).toHaveAttribute("aria-pressed", "true");
+    await expect(failBtn).toHaveAttribute("aria-pressed", "false");
+    await failBtn.focus();
+    await page.keyboard.press("Enter");
+    await expect(failBtn).toHaveAttribute("aria-pressed", "true");
+
+    // Verdict navigation anchors remain attached even when Behavior has 0 Fail checks.
+    const verdictLinks = page.locator("#verdictGroups .verdict-line");
+    await expect(verdictLinks).toHaveCount(3);
+    for (const href of await verdictLinks.evaluateAll((links) => links.map((l) => l.getAttribute("href")))) {
+      await expect(page.locator(href)).toBeAttached();
+    }
+
+    // Expandable check details still open while filtered.
+    const firstCheckDetails = page.locator("#checks .check-item details").first();
+    await firstCheckDetails.locator("summary").click();
+    await expect(firstCheckDetails).toHaveAttribute("open", "");
+    await expect(firstCheckDetails.locator(".check-detail")).toBeVisible();
+
+    // Raw JSON export output is untouched by UI filtering.
+    expect(await page.locator("#jsonOut").textContent()).toBe(rawJsonBefore);
+  });
+});

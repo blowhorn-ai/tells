@@ -16,6 +16,11 @@ import { verdictVoice, verdictWord } from "./voice.js";
 
 // One variant per group. The three groups stack, so each differs from the one above and below it.
 const CHECK_GROUP_VARIANT = { automation: "card-field", behavior: "card-stamp", fingerprint: "card-plain" };
+const CHECK_FILTER_LABELS = { all: "All", pass: "Pass", warn: "Warning", fail: "Fail", na: "Not available" };
+
+let activeCheckFilter = "all";
+let latestChecksReport = null;
+let checkFiltersBound = false;
 
 export function renderReport(state, report, options = {}) {
   const verdict = report.verdict || {};
@@ -79,19 +84,117 @@ function renderReasonEvidence(reason, report) {
 
 // The checks list: one group per heading, each row a disclosure. The label is the check name and
 // its plain summary; opening it shows the raw observed value, the finding and the check's page.
-function renderChecks(report) {
+function renderChecks(report, { announce = false } = {}) {
+  bindCheckFilters();
   const el = $("#checksGroups");
+  if (!report) {
+    latestChecksReport = null;
+    updateCheckFilterControls(countChecksByStatus([]), false);
+    el.innerHTML = `<p class="muted">Waiting for the inspection.</p>`;
+    return;
+  }
+
+  latestChecksReport = report;
   const rows = buildCheckRows(report);
-  el.innerHTML = CHECK_GROUPS.map(({ key, label }) => {
-    const items = rows.filter((row) => row.group === key);
-    if (!items.length) return "";
+  const counts = countChecksByStatus(rows);
+  updateCheckFilterControls(counts, true);
+
+  if (!rows.length) {
+    el.innerHTML = `<p class="muted">No checks in this report.</p>`;
+    return;
+  }
+
+  const filtered = activeCheckFilter === "all"
+    ? rows
+    : rows.filter((row) => row.status === activeCheckFilter);
+
+  const emptyBanner = filtered.length === 0
+    ? `
+      <div class="check-empty-state" role="status">
+        <p class="muted">No checks match the <strong>${escapeHtml(CHECK_FILTER_LABELS[activeCheckFilter])}</strong> filter.</p>
+        <button type="button" class="button-secondary check-filter-reset" data-filter-reset>Show all checks</button>
+      </div>
+    `
+    : "";
+
+  const groupsHtml = CHECK_GROUPS.map(({ key, label }) => {
+    const groupAll = rows.filter((row) => row.group === key);
+    if (!groupAll.length) return "";
+    const items = filtered.filter((row) => row.group === key);
+    const body = items.length
+      ? `<ul class="check-list">${items.map(renderCheckItem).join("")}</ul>`
+      : `<p class="check-group-empty muted">No ${escapeHtml(CHECK_FILTER_LABELS[activeCheckFilter].toLowerCase())} checks in this group.</p>`;
     return `
       <section class="check-group card ${CHECK_GROUP_VARIANT[key]}" id="checks-${key}" aria-labelledby="checks-${key}-title">
         <h3 id="checks-${key}-title">${escapeHtml(label)}</h3>
-        <ul class="check-list">${items.map(renderCheckItem).join("")}</ul>
+        ${body}
       </section>
     `;
   }).join("");
+
+  el.innerHTML = `${emptyBanner}${groupsHtml}`;
+
+  if (announce || activeCheckFilter !== "all") {
+    announceFilterStatus(filtered.length, rows.length);
+  }
+}
+
+function bindCheckFilters() {
+  if (checkFiltersBound) return;
+  const container = $("#checksFilters");
+  const groups = $("#checksGroups");
+  if (!container || !groups) return;
+  checkFiltersBound = true;
+
+  container.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-status-filter]");
+    if (!button || button.disabled || !latestChecksReport) return;
+    const nextFilter = button.dataset.statusFilter;
+    if (!Object.hasOwn(CHECK_FILTER_LABELS, nextFilter) || nextFilter === activeCheckFilter) return;
+    activeCheckFilter = nextFilter;
+    renderChecks(latestChecksReport, { announce: true });
+  });
+
+  groups.addEventListener("click", (event) => {
+    const reset = event.target.closest("[data-filter-reset]");
+    if (!reset || !latestChecksReport) return;
+    activeCheckFilter = "all";
+    renderChecks(latestChecksReport, { announce: true });
+    $("#checksFilters")?.querySelector('[data-status-filter="all"]')?.focus();
+  });
+}
+
+function countChecksByStatus(rows) {
+  const counts = { all: rows.length, pass: 0, warn: 0, fail: 0, na: 0 };
+  for (const row of rows) {
+    if (Object.hasOwn(counts, row.status)) counts[row.status] += 1;
+  }
+  return counts;
+}
+
+function updateCheckFilterControls(counts, enabled) {
+  const container = $("#checksFilters");
+  if (!container) return;
+  for (const button of container.querySelectorAll("[data-status-filter]")) {
+    const status = button.dataset.statusFilter;
+    button.disabled = !enabled;
+    button.setAttribute("aria-pressed", String(status === activeCheckFilter));
+    const countEl = button.querySelector("[data-filter-count]");
+    if (countEl) countEl.textContent = String(counts[status] ?? 0);
+  }
+}
+
+function announceFilterStatus(visibleCount, totalCount) {
+  const statusEl = $("#checksFilterStatus");
+  if (!statusEl) return;
+  const label = CHECK_FILTER_LABELS[activeCheckFilter].toLowerCase();
+  if (activeCheckFilter === "all") {
+    statusEl.textContent = `Showing all ${totalCount} checks.`;
+  } else if (visibleCount === 0) {
+    statusEl.textContent = `No ${label} checks out of ${totalCount}.`;
+  } else {
+    statusEl.textContent = `Showing ${visibleCount} ${label} ${visibleCount === 1 ? "check" : "checks"} out of ${totalCount}.`;
+  }
 }
 
 function renderCheckItem(row) {

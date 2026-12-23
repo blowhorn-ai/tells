@@ -107,12 +107,33 @@
     <!-- No card of its own: the three group cards inside are the cards here. -->
     <section class="checks-section" id="checks">
       <h2>Checks performed</h2>
-      <ul class="check-legend" aria-label="Status key">
-        <li><span class="check-icon check-pass" aria-hidden="true">✓</span>Pass</li>
-        <li><span class="check-icon check-warn" aria-hidden="true">!</span>Warning</li>
-        <li><span class="check-icon check-fail" aria-hidden="true">✕</span>Fail</li>
-        <li><span class="check-icon check-na" aria-hidden="true">–</span>Not available</li>
-      </ul>
+      <div class="check-filters" id="checksFilters" role="group" aria-label="Filter checks by status">
+        <button type="button" class="check-filter" data-status-filter="all" aria-pressed="true" disabled>
+          <span class="check-filter-label">All</span>
+          <span class="check-filter-count" data-filter-count="all">0</span>
+        </button>
+        <button type="button" class="check-filter" data-status-filter="pass" aria-pressed="false" disabled>
+          <span class="check-icon check-pass" aria-hidden="true">✓</span>
+          <span class="check-filter-label">Pass</span>
+          <span class="check-filter-count" data-filter-count="pass">0</span>
+        </button>
+        <button type="button" class="check-filter" data-status-filter="warn" aria-pressed="false" disabled>
+          <span class="check-icon check-warn" aria-hidden="true">!</span>
+          <span class="check-filter-label">Warning</span>
+          <span class="check-filter-count" data-filter-count="warn">0</span>
+        </button>
+        <button type="button" class="check-filter" data-status-filter="fail" aria-pressed="false" disabled>
+          <span class="check-icon check-fail" aria-hidden="true">✕</span>
+          <span class="check-filter-label">Fail</span>
+          <span class="check-filter-count" data-filter-count="fail">0</span>
+        </button>
+        <button type="button" class="check-filter" data-status-filter="na" aria-pressed="false" disabled>
+          <span class="check-icon check-na" aria-hidden="true">–</span>
+          <span class="check-filter-label">Not available</span>
+          <span class="check-filter-count" data-filter-count="na">0</span>
+        </button>
+      </div>
+      <p id="checksFilterStatus" class="visually-hidden" aria-live="polite"></p>
       <div id="checksGroups" class="check-groups">
         <p class="muted">Waiting for the inspection.</p>
       </div>
