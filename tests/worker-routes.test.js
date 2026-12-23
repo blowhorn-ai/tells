@@ -79,6 +79,30 @@ describe("Worker API routes", () => {
     expect(body).toEqual({ ok: false, error: "Invalid JSON body" });
   });
 
+  it.each(['"x"', "1", "true", "null", "[]", ""])("rejects a non-object report body (%s) as bad input", async (posted) => {
+    const response = await worker.fetch(new Request("https://amiabot.example/api/report", {
+      method: "POST",
+      headers: { ...browserHeaders, "content-type": "application/json" },
+      body: posted
+    }), createWorkerEnv(), {});
+    const body = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(body).toEqual({ ok: false, error: "Report body must be a JSON object" });
+  });
+
+  it("rejects a share whose client readings are an array", async () => {
+    const response = await worker.fetch(new Request("https://amiabot.example/api/share", {
+      method: "POST",
+      headers: { ...browserHeaders, "content-type": "application/json" },
+      body: JSON.stringify({ share: true, client: [] })
+    }), createWorkerEnv(), {});
+    const body = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(body).toEqual({ ok: false, error: "Sharing needs share: true and the readings in client" });
+  });
+
   it("rejects oversized reports before scoring", async () => {
     const response = await worker.fetch(new Request("https://amiabot.example/api/report", {
       method: "POST",

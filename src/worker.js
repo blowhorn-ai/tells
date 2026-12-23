@@ -86,6 +86,11 @@ export default {
 
       if (url.pathname === "/api/report" && request.method === "POST") {
         const rawClient = await readJsonBody(request, 192 * 1024);
+        // The readings are an object. A scalar, array, or empty body would echo back as a client that
+        // fails schemas/report.schema.json, so refuse it the way malformed JSON is refused.
+        if (!rawClient || typeof rawClient !== "object" || Array.isArray(rawClient)) {
+          throw new HttpError(400, "Report body must be a JSON object");
+        }
         const body = await scorePostedReadings(request, env, rawClient);
         // Collection is on until the visitor sets the opt-out. A run that opted out is not collected or kept.
         if (!collectionOptedOut(request) && JSON.stringify(rawClient).length <= BUDGET.maxReportBytes) {
@@ -99,7 +104,7 @@ export default {
       // allow-listed copy in src/share.js is stored, under an unguessable id, for 30 days.
       if (url.pathname === "/api/share" && request.method === "POST") {
         const posted = await readJsonBody(request, 192 * 1024);
-        if (posted?.share !== true || !posted.client || typeof posted.client !== "object") {
+        if (posted?.share !== true || !posted.client || typeof posted.client !== "object" || Array.isArray(posted.client)) {
           throw new HttpError(400, "Sharing needs share: true and the readings in client");
         }
         const body = await scorePostedReadings(request, env, posted.client);

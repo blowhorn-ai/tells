@@ -22,6 +22,8 @@
   npm install, `npm i -g playwright && npx playwright install chromium`
   enables the browser run.
 - /api/check and POST /api/report success bodies include schema_version 1.
+  POST /api/report takes a JSON object of client readings; a scalar, array,
+  or empty body is a 400.
   The report schema is schemas/report.schema.json and the check schema is
   schemas/check.schema.json (draft 2020-12). Download JSON is that body.
 - Methodology: https://tells.blowhorn.ai/methodology/
