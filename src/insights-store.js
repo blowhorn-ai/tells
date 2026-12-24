@@ -13,7 +13,7 @@ export async function refreshInsights(env, now = new Date()) {
   const rows = found?.results || [];
   const statements = WINDOWS.map((days) => {
     const start = windowStart(now, days);
-    const payload = JSON.stringify({ enabled: true, ...buildInsights(rows.filter((r) => r.day >= start), days, now) });
+    const payload = JSON.stringify({ enabled: true, built_at: now.toISOString(), ...buildInsights(rows.filter((r) => r.day >= start), days, now) });
     return env.REPORTS.prepare("INSERT OR REPLACE INTO insights_snapshot (window, built_at, payload) VALUES (?, ?, ?)").bind(days, now.toISOString(), payload);
   });
   statements.push(env.REPORTS.prepare(
