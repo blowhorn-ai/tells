@@ -93,7 +93,9 @@ export async function checkFreshness({ origin, maxAgeHours, now = new Date(), fe
         ? assessInsights(await response.json(), now, maxAgeHours)
         : { ok: false, detail: `${url} answered HTTP ${response.status}` };
     } catch (error) {
-      result = { ok: false, detail: `${url} could not be read: ${error?.message || error}` };
+      // fetch reports every network failure as "fetch failed"; the reason is on the cause.
+      const reason = [error?.message || String(error), error?.cause?.code || error?.cause?.message].filter(Boolean).join(": ");
+      result = { ok: false, detail: `${url} could not be read: ${reason}` };
     }
     results.push({ window: days, ...result });
   }
