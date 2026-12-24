@@ -696,6 +696,86 @@ h3 {
   overflow-wrap: anywhere;
 }
 
+.verdict-explain {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+.verdict-explain summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--link);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.verdict-explain summary::-webkit-details-marker { display: none; }
+
+.verdict-explain summary::after {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 1rem;
+  content: var(--disclosure-mark);
+}
+
+.verdict-explain-body {
+  display: grid;
+  gap: 8px;
+  padding: 4px 0 2px;
+  font-size: 0.85rem;
+}
+
+.verdict-math {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.verdict-math > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink-soft);
+}
+
+.verdict-math dt,
+.verdict-math dd {
+  margin: 0;
+}
+
+.verdict-math dd {
+  font-family: var(--mono);
+  color: var(--ink);
+}
+
+.verdict-math-total {
+  border-top: 1px solid var(--line);
+  padding-top: 4px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.verdict-explain-note,
+.verdict-explain-line,
+.verdict-explain-link {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.verdict-explain-line {
+  color: var(--ink-soft);
+}
+
+.verdict-explain-link {
+  font-weight: 600;
+}
+
 .actions {
   grid-column: 1 / -1;
   display: flex;

@@ -678,3 +678,126 @@ function listSummaries(rows) {
     return i > 0 && first && !NAMED_FIRST_WORDS.has(first) ? row.summary[0].toLowerCase() + row.summary.slice(1) : row.summary;
   }).join(", ");
 }
+
+const COVERAGE_LABELS = {
+  ip_intelligence: "IP reputation",
+  managed_bot_score: "Cloudflare bot score",
+  webrtc: "WebRTC",
+  dns_resolver: "DNS resolver",
+  behavior: "pointer and key input",
+  interaction_challenge: "interaction challenge"
+};
+
+const CATEGORY_LABELS = {
+  network: "Network",
+  platform: "Platform",
+  headers: "Headers"
+};
+
+// Builds a display-only explanation of the server-provided verdict without duplicating
+// scoring thresholds or category cap definitions. Omits math when fields cannot reconcile.
+export function buildVerdictExplanation(verdict) {
+  if (!verdict || typeof verdict !== "object" || Array.isArray(verdict)) return null;
+  if (!Number.isInteger(verdict.score) || verdict.score < 0 || verdict.score > 100) return null;
+  const finalScore = verdict.score;
+
+  const reasons = Array.isArray(verdict.reasons) ? verdict.reasons : null;
+  const validReasons = Boolean(reasons) && reasons.every(
+    (r) => r && typeof r === "object" && !Array.isArray(r) && Number.isInteger(r.points) && r.points >= 0
+  );
+
+  let validCaps = true;
+  const capAdjustments = [];
+  if (verdict.category_caps !== undefined) {
+    if (!Array.isArray(verdict.category_caps)) {
+      validCaps = false;
+    } else {
+      const seenCategories = new Set();
+      for (const entry of verdict.category_caps) {
+        if (
+          !entry ||
+          typeof entry !== "object" ||
+          Array.isArray(entry) ||
+          typeof entry.category !== "string" ||
+          !entry.category ||
+          seenCategories.has(entry.category) ||
+          !Number.isInteger(entry.raw_points) ||
+          !Number.isInteger(entry.cap) ||
+          entry.cap < 0 ||
+          entry.raw_points <= entry.cap
+        ) {
+          validCaps = false;
+          break;
+        }
+        seenCategories.add(entry.category);
+        capAdjustments.push({
+          category: CATEGORY_LABELS[entry.category] || entry.category,
+          rawPoints: entry.raw_points,
+          cap: entry.cap,
+          saved: entry.raw_points - entry.cap
+        });
+      }
+    }
+  }
+
+  let math = null;
+  if (validReasons && validCaps) {
+    const scoredReasons = reasons.filter((r) => r.points > 0);
+    const infoReasons = reasons.filter((r) => r.points === 0);
+    const rawDeductions = scoredReasons.reduce((sum, r) => sum + r.points, 0);
+    const totalSaved = capAdjustments.reduce((sum, c) => sum + c.saved, 0);
+    const unclamped = 100 - rawDeductions + totalSaved;
+    const expectedScore = Math.max(0, Math.min(100, Math.round(unclamped)));
+    if (totalSaved <= rawDeductions && expectedScore === finalScore) {
+      math = {
+        base: 100,
+        rawDeductions,
+        scoredCount: scoredReasons.length,
+        infoCount: infoReasons.length,
+        capAdjustments,
+        clampedToZero: unclamped < 0 && expectedScore === 0,
+        finalScore
+      };
+    }
+  }
+
+  let ruleText = null;
+  if (typeof verdict.classification_rule === "string" && verdict.classification_rule) {
+    const rule = verdict.classification_rule;
+    if (rule === "score") {
+      ruleText = "Classified from the 0–100 score.";
+    } else if (rule === "high_severity_cap") {
+      ruleText = "Capped at Hard to tell because at least one high-severity finding fired.";
+    } else if (rule.startsWith("decisive:")) {
+      const id = rule.slice("decisive:".length).trim();
+      ruleText = id
+        ? `Classified as Looks like a bot because a decisive automation marker fired: ${reasonHeadline(id)}.`
+        : "Classified as Looks like a bot because a decisive automation marker fired.";
+    } else {
+      ruleText = `Classification rule: ${rule}.`;
+    }
+  }
+
+  let coverage = null;
+  if (verdict.coverage && typeof verdict.coverage === "object" && !Array.isArray(verdict.coverage)) {
+    const checkedIds = verdict.coverage.checked;
+    const uncheckedIds = verdict.coverage.unchecked;
+    const isNonEmptyString = (id) => typeof id === "string" && id.length > 0;
+    if (
+      Array.isArray(checkedIds) &&
+      Array.isArray(uncheckedIds) &&
+      checkedIds.every(isNonEmptyString) &&
+      uncheckedIds.every(isNonEmptyString) &&
+      checkedIds.length + uncheckedIds.length > 0
+    ) {
+      coverage = {
+        level: typeof verdict.coverage.level === "string" ? verdict.coverage.level : null,
+        ran: checkedIds.length,
+        total: checkedIds.length + uncheckedIds.length,
+        unchecked: uncheckedIds.map((id) => COVERAGE_LABELS[id] || id)
+      };
+    }
+  }
+
+  return { math, ruleText, coverage };
+}
