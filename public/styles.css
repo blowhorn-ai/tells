@@ -44,7 +44,7 @@
 
   --good: #6AE3B6;
   --warn: #FFD86B;
-  --bad: #FF7A88;
+  --bad: #FF7A63;
   --warn-ink: var(--warn);
 
   --radius-sm: 6px;
@@ -92,7 +92,7 @@
   --good: #00756A;
   --warn: #8A6C00;
   --warn-ink: #6E5600;
-  --bad: #C42B3C;
+  --bad: #B93A27;
   --accent: var(--teal-deep);
   --accent-2: var(--warn);
   --surface-deep: var(--surface-raised);
@@ -126,7 +126,7 @@
     --ambient-4: rgba(0, 179, 159, 0.12);
     --good: #00756A;
     --warn: #8A6C00;
-    --bad: #C42B3C;
+    --bad: #B93A27;
     /* Warn as text and icons. --warn (#8A6C00) is under 4.5:1 on --surface-raised and the
        yellow ambient wash, so text and icons use this; --warn stays for borders and the gauge. */
     --warn-ink: #6E5600;
