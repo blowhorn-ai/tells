@@ -353,6 +353,236 @@ test.describe("independent panel controls", () => {
 
 for (const colorScheme of ["dark", "light"]) {
   for (const width of [320, 390, 768, 1280, 1440]) {
+    test.describe(`verdict explanation layout at ${width}px, ${colorScheme} theme`, () => {
+      test.use({ viewport: { width, height: 800 }, colorScheme });
+
+      test("disclosure is collapsed by default, fits without overflow, and meets WCAG AA when expanded", async ({ page }) => {
+        await page.route("**/api/report", async (route) => {
+          const response = await route.fetch();
+          const report = await response.json();
+          await route.fulfill({
+            status: response.status(),
+            contentType: "application/json",
+            body: JSON.stringify({
+              ...report,
+              verdict: {
+                ...report.verdict,
+                score: 55,
+                classification: "suspicious",
+                risk: "medium",
+                one_line: 'Hard to tell: 55/100, 3 signals flagged, led by "Proxy address"; 2 of 3 evidence checks ran (not run: Cloudflare bot score).',
+                classification_rule: "score",
+                category_caps: [{ category: "network", raw_points: 65, cap: 45 }],
+                coverage: { level: "medium", checked: ["ip_intelligence", "webrtc"], unchecked: ["managed_bot_score"] },
+                reasons: [
+                  { id: "ip_proxy", severity: "high", points: 35, message: "Proxy detected" },
+                  { id: "ip_vpn", severity: "high", points: 30, message: "VPN detected" },
+                  { id: "do_not_track_on", severity: "low", points: 0, message: "Do Not Track is on" }
+                ]
+              }
+            })
+          });
+        });
+
+        await page.goto("/");
+        const details = page.locator("#verdictExplain");
+        await expect(details).toBeVisible({ timeout: 20_000 });
+        await expect(details).not.toHaveAttribute("open", "");
+
+        await details.locator("summary").click();
+        await expect(details).toHaveAttribute("open", "");
+
+        const layout = await page.evaluate(() => {
+          const viewport = document.documentElement.clientWidth;
+          const summaryRect = document.querySelector("#verdictExplain summary").getBoundingClientRect();
+          return {
+            pageOverflow: document.documentElement.scrollWidth - viewport,
+            summaryHeight: summaryRect.height
+          };
+        });
+        expect(layout.pageOverflow).toBeLessThanOrEqual(0);
+        expect(layout.summaryHeight).toBeGreaterThanOrEqual(44);
+
+        const contrast = await page.evaluate(contrastOf, [
+          "#verdictExplain summary",
+          "#verdictExplain .verdict-math dt",
+          "#verdictExplain .verdict-math dd",
+          "#verdictExplain .verdict-explain-line",
+          "#verdictExplain .verdict-explain-link a"
+        ]);
+        expect(contrast.length).toBeGreaterThanOrEqual(5);
+        for (const item of contrast) {
+          expect(item.ratio, `${item.selector} "${item.text}"`).toBeGreaterThanOrEqual(4.5);
+        }
+      });
+    });
+  }
+}
+
+test.describe("verdict explanation behavior", () => {
+  async function routeVerdict(page, makeVerdict) {
+    let call = 0;
+    let base = null;
+    await page.route("**/api/report", async (route) => {
+      call += 1;
+      const posted = route.request().postDataJSON();
+      if (!base) {
+        const res = await route.fetch();
+        base = await res.json();
+      }
+      const next = structuredClone(base);
+      next.verdict = makeVerdict(next.verdict, call, posted);
+      if (posted?.interaction) next.client = { ...next.client, interaction: posted.interaction };
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(next) });
+    });
+  }
+
+  test("stays hidden when pending or unscored, and keeps last explanation when a later run fails", async ({ page }) => {
+    await page.route("**/api/report", (route) => route.abort());
+    await page.goto("/");
+    await expect(page.locator("#verdictWord")).toHaveText("Not scored", { timeout: 20_000 });
+    await expect(page.locator("#verdictExplain")).toBeHidden();
+
+    // Now test keeping last scored explanation on later failure.
+    await page.unroute("**/api/report");
+    await routeVerdict(page, () => ({
+      score: 100,
+      classification: "likely_human",
+      risk: "low",
+      one_line: "Looks human: 100/100, no signals flagged by the checks that ran; 0 of 0 evidence checks ran.",
+      classification_rule: "score",
+      reasons: []
+    }));
+    await page.goto("/");
+    await expect(page.locator("#verdictExplain")).toBeVisible({ timeout: 20_000 });
+    await page.locator("#verdictExplain summary").click();
+    await expect(page.locator("#verdictExplainBody")).toContainText("Final score100 / 100");
+
+    await page.unroute("**/api/report");
+    await page.route("**/api/report", (route) => route.abort());
+    await page.locator("#runBtn").click();
+    await expect(page.locator("#status")).toContainText("Run the inspection again.", { timeout: 20_000 });
+    await expect(page.locator("#verdictExplain")).toBeVisible();
+    await expect(page.locator("#verdictExplainBody")).toContainText("Final score100 / 100");
+  });
+
+  test("explains category caps, zero-point findings, clamping, overrides, and omits unreconciled math", async ({ page }) => {
+    await routeVerdict(page, (_v, call) => {
+      if (call === 1) {
+        return {
+          score: 30,
+          classification: "likely_bot",
+          risk: "high",
+          one_line: 'Looks like a bot: 30/100, 4 signals flagged, led by "Tor exit address"; 1 of 3 evidence checks ran (not run: WebRTC, pointer and key input).',
+          classification_rule: "decisive:navigator_webdriver",
+          category_caps: [{ category: "network", raw_points: 80, cap: 45 }],
+          coverage: { level: "low", checked: ["ip_intelligence"], unchecked: ["webrtc", "behavior"] },
+          reasons: [
+            { id: "ip_tor", severity: "high", points: 45, message: "Tor" },
+            { id: "ip_proxy", severity: "high", points: 35, message: "Proxy" },
+            { id: "navigator_webdriver", severity: "high", points: 25, message: "WebDriver" },
+            { id: "do_not_track_on", severity: "low", points: 0, message: "DNT" }
+          ]
+        };
+      }
+      if (call === 2) {
+        // High-severity cap with score >= 75 and clamping check omitted; plus missing coverage.
+        return {
+          score: 80,
+          classification: "suspicious",
+          risk: "medium",
+          one_line: 'Hard to tell: 80/100, 1 signal flagged, led by "IPQS fraud score high"; 0 of 0 evidence checks ran.',
+          classification_rule: "high_severity_cap",
+          reasons: [{ id: "ipqs_high_fraud_score", severity: "high", points: 20, message: "Fraud" }]
+        };
+      }
+      // Call 3: unreconciled math (points sum doesn't match score) -> omit numerical breakdown.
+      return {
+        score: 40,
+        classification: "likely_bot",
+        risk: "high",
+        one_line: 'Looks like a bot: 40/100, 1 signal flagged, led by "Proxy address"; 0 of 0 evidence checks ran.',
+        classification_rule: "score",
+        reasons: [{ id: "ip_proxy", severity: "high", points: 35, message: "Proxy" }]
+      };
+    });
+
+    await page.goto("/");
+    const details = page.locator("#verdictExplain");
+    await expect(details).toBeVisible({ timeout: 20_000 });
+    await details.locator("summary").click();
+    await expect(details).toContainText("Network cap (45 max)");
+    await expect(details).toContainText("+35");
+    await expect(details).toContainText("1 informational finding (0 points) did not affect the score.");
+    await expect(details).toContainText("decisive automation marker fired: WebDriver detected.");
+    await expect(details).toContainText("Evidence coverage: 1 of 3 evidence checks ran (low). Not run: WebRTC, pointer and key input.");
+    await expect(details.locator('a[href="/methodology/"]')).toHaveText("How Tells scores");
+
+    // Rerun -> call 2: high_severity_cap, no coverage.
+    await page.locator("#runBtn").click();
+    await expect(page.locator("#runBtn")).toBeEnabled({ timeout: 20_000 });
+    await expect(details).toContainText("Capped at Hard to tell because at least one high-severity finding fired.");
+    await expect(details).not.toContainText("Evidence coverage:");
+
+    // Rerun -> call 3: unreconciled math omitted.
+    await page.locator("#runBtn").click();
+    await expect(page.locator("#runBtn")).toBeEnabled({ timeout: 20_000 });
+    await expect(details.locator(".verdict-math")).toHaveCount(0);
+    await expect(details).toContainText("Classified from the 0–100 score.");
+  });
+
+  test("supports keyboard activation, updates on interaction test, and leaves JSON export unchanged", async ({ page }) => {
+    await routeVerdict(page, (_v, _call, posted) => {
+      const done = posted?.interaction?.task?.completed === true;
+      return done
+        ? {
+            score: 95,
+            classification: "likely_human",
+            risk: "low",
+            one_line: 'Looks human: 95/100, 1 signal flagged, led by "Language region does not match the IP country"; 0 of 0 evidence checks ran.',
+            classification_rule: "score",
+            reasons: [{ id: "locale_country_mismatch", severity: "low", points: 5, message: "Locale region mismatch" }]
+          }
+        : {
+            score: 100,
+            classification: "likely_human",
+            risk: "low",
+            one_line: "Looks human: 100/100, no signals flagged by the checks that ran; 0 of 0 evidence checks ran.",
+            classification_rule: "score",
+            reasons: []
+          };
+    });
+
+    await page.goto("/");
+    const summary = page.locator("#verdictExplain summary");
+    await summary.waitFor({ state: "visible", timeout: 20_000 });
+
+    await summary.focus();
+    expect(await summary.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe("none");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#verdictExplain")).toHaveAttribute("open", "");
+    await expect(page.locator("#verdictExplainBody")).toContainText("Final score100 / 100");
+    await page.keyboard.press("Space");
+    await expect(page.locator("#verdictExplain")).not.toHaveAttribute("open", "");
+
+    // Complete interaction test and verify explanation updates.
+    await page.locator('[data-tells-target="start"]').click();
+    const input = page.locator('[data-tells-target="phrase"]');
+    await input.fill("tells check 42");
+    await page.locator('[data-tells-target="submit"]').click();
+    await expect(page.locator("#challengeStatus")).toContainText("Interaction test complete. The verdict is shown above.", { timeout: 20_000 });
+    await expect(page.locator("#verdictExplainBody")).toContainText("Final score95 / 100");
+
+    // Expanding/collapsing the explanation leaves the JSON export output unchanged.
+    const rawAfterInteraction = await page.locator("#jsonOut").textContent();
+    await summary.click();
+    await expect(page.locator("#verdictExplain")).toHaveAttribute("open", "");
+    expect(await page.locator("#jsonOut").textContent()).toBe(rawAfterInteraction);
+  });
+});
+
+for (const colorScheme of ["dark", "light"]) {
+  for (const width of [320, 390, 768, 1280, 1440]) {
     test.describe(`check status filters layout at ${width}px, ${colorScheme} theme`, () => {
       test.use({ viewport: { width, height: 800 }, colorScheme });
 

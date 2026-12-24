@@ -8,7 +8,7 @@ import {
   buildWorkerConsistencyRows,
   ipIntelShortfall
 } from "./report-view-model.js";
-import { buildCheckRows, buildVerdictGroupLines, CHECK_GROUPS, reasonHeadline, SEVERITY_LABEL } from "./checks-view-model.js";
+import { buildCheckRows, buildVerdictExplanation, buildVerdictGroupLines, CHECK_GROUPS, reasonHeadline, SEVERITY_LABEL } from "./checks-view-model.js";
 import { computeBehavior, interactionCompleted } from "./runtime.js";
 import { bool, escapeHtml, formatValue } from "./utils.js";
 import { renderSurfacePanels } from "./surface-ui.js";
@@ -349,6 +349,61 @@ export function renderVerdictCard(report = null, emptyState = "pending") {
   $("#verdictGroups").innerHTML = report
     ? renderVerdictLines(buildVerdictGroupLines(buildCheckRows(report)))
     : `<p class="muted">${escapeHtml(EMPTY_VERDICT_NOTE[emptyState])}</p>`;
+  renderVerdictExplanation(report && score != null ? verdict : null);
+}
+
+function renderVerdictExplanation(verdict) {
+  const details = $("#verdictExplain");
+  const body = $("#verdictExplainBody");
+  if (!details || !body) return;
+  const explanation = buildVerdictExplanation(verdict);
+  if (!explanation) {
+    details.hidden = true;
+    details.open = false;
+    body.innerHTML = "";
+    return;
+  }
+
+  const parts = [];
+  if (explanation.math) {
+    const { math } = explanation;
+    const capRows = math.capAdjustments.map((cap) => `
+      <div>
+        <dt>${escapeHtml(cap.category)} cap (${escapeHtml(String(cap.cap))} max)</dt>
+        <dd>+${escapeHtml(String(cap.saved))}</dd>
+      </div>
+    `).join("");
+    const clampRow = math.clampedToZero
+      ? `<div><dt>Minimum floor</dt><dd>Clamped to 0</dd></div>`
+      : "";
+    parts.push(`
+      <dl class="verdict-math">
+        <div><dt>Starting score</dt><dd>${escapeHtml(String(math.base))}</dd></div>
+        <div><dt>Scored findings (${escapeHtml(String(math.scoredCount))})</dt><dd>${math.rawDeductions > 0 ? `−${escapeHtml(String(math.rawDeductions))}` : "0"}</dd></div>
+        ${capRows}
+        ${clampRow}
+        <div class="verdict-math-total"><dt>Final score</dt><dd>${escapeHtml(String(math.finalScore))} / 100</dd></div>
+      </dl>
+    `);
+    if (math.infoCount > 0) {
+      parts.push(`<p class="verdict-explain-note muted">${escapeHtml(String(math.infoCount))} informational ${math.infoCount === 1 ? "finding" : "findings"} (0 points) did not affect the score.</p>`);
+    }
+  }
+
+  if (explanation.ruleText) {
+    parts.push(`<p class="verdict-explain-line">${escapeHtml(explanation.ruleText)}</p>`);
+  }
+
+  if (explanation.coverage) {
+    const cov = explanation.coverage;
+    const level = cov.level ? ` (${escapeHtml(cov.level)})` : "";
+    const missing = cov.unchecked.length ? `. Not run: ${escapeHtml(cov.unchecked.join(", "))}` : "";
+    parts.push(`<p class="verdict-explain-line">Evidence coverage: ${escapeHtml(String(cov.ran))} of ${escapeHtml(String(cov.total))} evidence checks ran${level}${missing}.</p>`);
+  }
+
+  parts.push(`<p class="verdict-explain-link"><a href="/methodology/">How Tells scores</a></p>`);
+  body.innerHTML = parts.join("");
+  details.hidden = false;
 }
 
 function renderVerdictLines(lines) {

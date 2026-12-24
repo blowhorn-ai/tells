@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCheckRows, buildVerdictGroupLines, describeUserAgent, REASON_PLAIN, reasonHeadline } from "../public/checks-view-model.js";
+import { buildCheckRows, buildVerdictExplanation, buildVerdictGroupLines, describeUserAgent, REASON_PLAIN, reasonHeadline } from "../public/checks-view-model.js";
 import { INTERACTION_CHECK_IDS } from "../public/interaction-checks.js";
 import { buildWorkerConsistencyRows } from "../public/report-view-model.js";
 import Ajv2020 from "ajv/dist/2020.js";
@@ -595,5 +595,136 @@ describe("verdict group lines", () => {
     const line = lineFor([row("Interaction", "behavior", "na", "Interaction test not taken")]).behavior;
     expect(line).toMatchObject({ status: "na", symbol: "–", statusLabel: "Not available", sentence: "Not checked in this run" });
     expect(lineFor([]).automation).toMatchObject({ status: "na", sentence: "Not checked in this run" });
+  });
+});
+
+describe("buildVerdictExplanation", () => {
+  it("returns null for missing, non-integer, or out-of-range scores", () => {
+    expect(buildVerdictExplanation(null)).toBeNull();
+    expect(buildVerdictExplanation([])).toBeNull();
+    expect(buildVerdictExplanation({})).toBeNull();
+    expect(buildVerdictExplanation({ score: Number.NaN })).toBeNull();
+    expect(buildVerdictExplanation({ score: -1 })).toBeNull();
+    expect(buildVerdictExplanation({ score: 101 })).toBeNull();
+    expect(buildVerdictExplanation({ score: 75.5 })).toBeNull();
+  });
+
+  it("explains ordinary clean and penalized scores with zero-point info findings", () => {
+    const clean = buildVerdictExplanation({
+      score: 100,
+      classification_rule: "score",
+      reasons: [{ id: "do_not_track_on", severity: "low", points: 0 }],
+      coverage: { level: "high", checked: ["webrtc", "behavior", "dns_resolver", "interaction_challenge"], unchecked: ["ip_intelligence", "managed_bot_score"] }
+    });
+    expect(clean.math).toEqual({
+      base: 100,
+      rawDeductions: 0,
+      scoredCount: 0,
+      infoCount: 1,
+      capAdjustments: [],
+      clampedToZero: false,
+      finalScore: 100
+    });
+    expect(clean.ruleText).toBe("Classified from the 0–100 score.");
+    expect(clean.coverage).toEqual({
+      level: "high",
+      ran: 4,
+      total: 6,
+      unchecked: ["IP reputation", "Cloudflare bot score"]
+    });
+  });
+
+  it("reconciles category_caps and 0-clamping without duplicating cap rules", () => {
+    const capped = buildVerdictExplanation({
+      score: 30,
+      classification_rule: "score",
+      category_caps: [{ category: "network", raw_points: 128, cap: 45 }],
+      reasons: [
+        { id: "ip_tor", severity: "high", points: 45 },
+        { id: "ip_proxy", severity: "high", points: 35 },
+        { id: "ip_vpn", severity: "high", points: 30 },
+        { id: "ip_datacenter", severity: "medium", points: 18 },
+        { id: "behavior_score_low", severity: "high", points: 25 }
+      ]
+    });
+    expect(capped.math).toEqual({
+      base: 100,
+      rawDeductions: 153,
+      scoredCount: 5,
+      infoCount: 0,
+      capAdjustments: [{ category: "Network", rawPoints: 128, cap: 45, saved: 83 }],
+      clampedToZero: false,
+      finalScore: 30
+    });
+
+    const clamped = buildVerdictExplanation({
+      score: 0,
+      classification_rule: "decisive:navigator_webdriver",
+      reasons: [
+        { id: "navigator_webdriver", severity: "high", points: 40 },
+        { id: "client_headless_user_agent", severity: "high", points: 40 },
+        { id: "synthetic_input", severity: "high", points: 30 }
+      ]
+    });
+    expect(clamped.math.clampedToZero).toBe(true);
+    expect(clamped.math.finalScore).toBe(0);
+    expect(clamped.ruleText).toContain("decisive automation marker fired: WebDriver detected.");
+  });
+
+  it("explains high_severity_cap and handles missing optional fields safely", () => {
+    const res = buildVerdictExplanation({
+      score: 80,
+      classification_rule: "high_severity_cap",
+      reasons: [{ id: "ipqs_high_fraud_score", severity: "high", points: 20 }]
+    });
+    expect(res.ruleText).toBe("Capped at Hard to tell because at least one high-severity finding fired.");
+    expect(res.coverage).toBeNull();
+  });
+
+  it("omits numerical breakdown when fields cannot reconcile with final score or are malformed", () => {
+    const mismatch = buildVerdictExplanation({
+      score: 55,
+      classification_rule: "score",
+      reasons: [{ id: "ip_proxy", severity: "high", points: 35 }]
+    });
+    expect(mismatch.math).toBeNull();
+    expect(mismatch.ruleText).toBe("Classified from the 0–100 score.");
+
+    const malformed = buildVerdictExplanation({
+      score: 70,
+      reasons: [{ id: "x", points: -5 }],
+      category_caps: "bad"
+    });
+    expect(malformed.math).toBeNull();
+
+    // Rejects malformed reason entries instead of silently filtering them out.
+    const nullReason = buildVerdictExplanation({
+      score: 65,
+      reasons: [null, { id: "ip_proxy", points: 35 }]
+    });
+    expect(nullReason.math).toBeNull();
+
+    // Rejects duplicate category_caps entries.
+    const dupCaps = buildVerdictExplanation({
+      score: 90,
+      category_caps: [
+        { category: "network", raw_points: 80, cap: 45 },
+        { category: "network", raw_points: 80, cap: 45 }
+      ],
+      reasons: [{ id: "ip_tor", points: 45 }, { id: "ip_proxy", points: 35 }]
+    });
+    expect(dupCaps.math).toBeNull();
+
+    // Rejects impossible cap totals greater than reported raw deductions.
+    const impossibleCap = buildVerdictExplanation({
+      score: 100,
+      category_caps: [{ category: "network", raw_points: 80, cap: 45 }],
+      reasons: [{ id: "locale_country_mismatch", points: 5 }]
+    });
+    expect(impossibleCap.math).toBeNull();
+
+    // Requires both coverage.checked and coverage.unchecked to be valid string arrays.
+    expect(buildVerdictExplanation({ score: 100, coverage: { level: "low", checked: ["webrtc"] } }).coverage).toBeNull();
+    expect(buildVerdictExplanation({ score: 100, coverage: { level: "low", checked: ["webrtc"], unchecked: [123] } }).coverage).toBeNull();
   });
 });
