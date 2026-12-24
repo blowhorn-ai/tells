@@ -1,11 +1,12 @@
-# Deploys on the same trigger as publish-blowhorn-tells.yml, so each GitHub release ships the
-# Worker and the npm package together. A release run checks out the release tag.
+# Deploys every push to master, so the live site never waits for a release: releases of this project are rare
+# and publish only the npm package (publish-blowhorn-tells.yml). Runs share one concurrency group and never
+# cancel a running one, so after merges close together the newest one lands last.
 
 name: Deploy to Cloudflare Workers
 
 on:
-  release:
-    types: [published]
+  push:
+    branches: [master]
   workflow_dispatch:
 
 permissions:
