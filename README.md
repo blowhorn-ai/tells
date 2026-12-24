@@ -41,6 +41,7 @@ curl https://tells.blowhorn.ai/api/check
 | `/api/report` | POST | Full verdict for a client report the page collected |
 | `/api/share` | POST | A private link to a redacted copy of a result, after the visitor presses Share this report |
 | `/s/<id>` | GET | The shared result page, until it expires (never indexed) |
+| `/api/insights?window=7\|30\|90` | GET | The insights report for that window: its cards, `as_of` day and `built_at` time |
 
 `GET /api/check` and `POST /api/report` success bodies include `schema_version` (integer `1`). `POST /api/report` takes a JSON object of client readings; a scalar or array body is a 400 (an empty body scores with a null `client`), so a 200 body always matches the report schema. The report schema is `schemas/report.schema.json` and the check schema is `schemas/check.schema.json` (draft 2020-12, `$id` under `https://tells.blowhorn.ai/schemas/v1/`). The check body is the report body without `client` and `detections`. Download JSON and Copy JSON serialize that response, including `schema_version`. Check rows, `server.cloudflareBotManagement`, the interaction report, fingerprint stability, extension discovery (`schemas/extension-discovery.schema.json`, echoed at `client.surfaces.extensions` when the page collected it) and the in-browser report comparison have their own schemas in `schemas/`; unit tests validate the real Worker output against them. Extension discovery is display-only: catalog version, method, probe results, inconclusive rows, and plain-language insights. Stored catalog rows omit those probe hits.
 
@@ -161,6 +162,22 @@ Once an hour a cron (`scheduled` in `src/worker.js`, `src/report-store.js`) turn
 Budgets: 5,000 accepted reports a day, 50,000 D1 rows written a day (an index row counts, and each report costs about 8 over its life), 5 GB of raw in R2, 500,000 R2 write operations a month. Visitors never read R2. Stay on the Workers Free plan, use Standard storage only, and add no other billable binding: a test fails if `wrangler.json` gains anything outside the D1 `REPORTS` and R2 `RAW` bindings.
 
 A visitor opts out in the page footer ("Keep a redacted copy of my reports", kept in this browser only), with `?collect=off` on the page address, or with `tells --no-collect`. The Global Privacy Control signal is not treated as an opt-out. An opted-out run is not stored. Turning the footer setting off also removes the copy of the run already posted on that page (`POST /api/report/forget`). That removes the catalog row only: the run stays in the daily aggregates and in any hourly R2 object already written, until retention ends. The total collected does not go down, and the removal is counted separately.
+
+### Insights report
+
+[/insights/](https://tells.blowhorn.ai/insights/) is not a built page and no workflow produces it. The Worker's hourly scheduled job (`scheduled` in `src/worker.js`) rebuilds the report from the daily aggregates at most every six hours (`src/insights-store.js`) and stores one payload per window in the D1 table `insights_snapshot`. `GET /api/insights` reads that row and caches it for an hour; `as_of` is the report's day and `built_at` the time it was built. A deploy does not change the figures, and the figures do not wait for a deploy.
+
+The report is rebuilt even when the compaction step before it fails, and the run still fails so the error is recorded. It is not rebuilt while the budget mode is `off` (a full budget or an unreadable ledger), because nothing is written then.
+
+`.github/workflows/insights-freshness.yml` reads the live report once a day and fails when any window is more than 24 hours old, was never built, or cannot be read. GitHub sends the failure to whoever last changed the workflow's schedule. Run the same check by hand:
+
+```bash
+pnpm check:insights                                               # the live site
+node scripts/check-insights-freshness.mjs --max-age-hours 8       # a tighter limit
+node scripts/check-insights-freshness.mjs --origin http://127.0.0.1:8787   # a local "pnpm dev"
+```
+
+When it fails, look at the scheduled invocations of the `blowhorn-tells` Worker in the Cloudflare dashboard, then at the budget mode above.
 
 ### Shared results
 

@@ -1,0 +1,35 @@
+# The insights report at /insights/ is rebuilt by the Worker's own scheduled job, not by a workflow. This run
+# only reads the live report once a day and fails when it has stopped being rebuilt, so a frozen report is
+# noticed without anyone opening the page. It needs no secret and installs nothing.
+
+name: Insights report freshness
+
+on:
+  schedule:
+    # Off the hour, when scheduled runs start late or are dropped under load.
+    - cron: '41 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: insights-freshness
+  cancel-in-progress: true
+
+jobs:
+  check:
+    # A fork has no deployed site of its own to watch.
+    if: github.repository == 'blowhorn-ai/tells'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Check the live insights report
+        run: node scripts/check-insights-freshness.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash -o pipefail {0}

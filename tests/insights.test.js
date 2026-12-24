@@ -116,6 +116,7 @@ describe("insights routes", () => {
     const ok = await (await get("/api/insights?window=7")).json();
     expect(ok.enabled).toBe(true);
     expect(ok.sample).toBe(1);
+    expect(Date.now() - new Date(ok.built_at).getTime()).toBeLessThan(60000);
     expect(ok.cards.find((c) => c.id === "reasons").data.reasons[0].id).toBe("ua_mismatch");
     expect((await get("/api/insights?window=5")).status).toBe(400);
     const svg = await get("/insights/card/reasons.svg?window=7");
@@ -182,5 +183,31 @@ describe("burst capping (#123)", () => {
     const out = buildInsights(rows, 30, NOW);
     expect(out.capped_days).toBeUndefined();
     expect(out.sample).toBe(100);
+  });
+});
+
+describe("the hourly job and the insights report", () => {
+  const T0 = new Date("2026-11-25T10:30:00Z");
+  const T1 = new Date("2026-11-25T11:05:00Z");
+  const body = { schema_version: 1, verdict: { score: 40, classification: "likely_bot", risk: "high", reasons: [{ id: "ua_mismatch", severity: "high", points: 30 }] }, server: { userAgent: "x", cf: { country: "gb" } }, client: {}, detections: [] };
+  const built = async (env) => (await env.REPORTS.prepare("SELECT built_at FROM insights_snapshot WHERE window = 30").first())?.built_at;
+
+  it("rebuilds the report when compaction throws, and still fails the run", async () => {
+    const r2 = createR2();
+    r2.put = async () => { throw new Error("R2 put refused"); };
+    const env = createWorkerEnv({ REPORTS: createD1(), RAW: r2 });
+    await persistReport(env, body, "3f1c2a84-5b6d-4e7f-8a9b-000000000002", T0);
+    await expect(worker.scheduled({ scheduledTime: T1.getTime() }, env, { waitUntil() {} })).rejects.toThrow("R2 put refused");
+    expect(await built(env)).toBe(T1.toISOString());
+  });
+
+  it("rebuilds the report on the next six-hour mark with no new reports", async () => {
+    const env = createWorkerEnv({ REPORTS: createD1(), RAW: createR2() });
+    await worker.scheduled({ scheduledTime: T1.getTime() }, env, { waitUntil() {} });
+    const next = new Date(T1.getTime() + 6 * 3600 * 1000);
+    await worker.scheduled({ scheduledTime: next.getTime() }, env, { waitUntil() {} });
+    expect(await built(env)).toBe(next.toISOString());
+    const stored = JSON.parse((await env.REPORTS.prepare("SELECT payload FROM insights_snapshot WHERE window = 30").first()).payload);
+    expect(stored).toMatchObject({ built_at: next.toISOString(), as_of: "2026-11-25", empty: true });
   });
 });
