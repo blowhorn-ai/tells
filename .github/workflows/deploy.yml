@@ -1,11 +1,15 @@
-# Deploys on the same trigger as publish-blowhorn-tells.yml, so each GitHub release ships the
-# Worker and the npm package together. A release run checks out the release tag.
+# Deploys master once a day, so the live site never waits for a release: releases of this project are rare and
+# publish only the npm package (publish-blowhorn-tells.yml). A scheduled run always builds the default branch.
+# GitHub turns off scheduled workflows in a public repository after 60 days without activity; the README's
+# Deploy section says how to turn this one back on.
 
 name: Deploy to Cloudflare Workers
 
 on:
-  release:
-    types: [published]
+  schedule:
+    # 08:23 UTC: off the hour, when scheduled runs start late or are dropped under load, and ahead of the
+    # daily insights freshness check so that check reads the newest Worker.
+    - cron: '23 8 * * *'
   workflow_dispatch:
 
 permissions:
