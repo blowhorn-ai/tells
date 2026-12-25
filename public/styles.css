@@ -1878,6 +1878,175 @@ input:focus {
   margin-top: 4px;
 }
 
+/* Gooey Delete Confirm trial (local only, not for production): one size
+   variable drives the stage, pills, icon, labels and canvas (the JS reads
+   --gooey-size too). Every other length below is a calc() ratio of it, so
+   changing the variable alone rescales the effect. Stage ratios mirror the
+   JS PARAMS: width (2 * pillRatio + gap) / 100 = 4.8, height stageHeight. */
+.compare-slot {
+  --gooey-size: 32px;
+}
+
+.compare-slot-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--gooey-size);
+  margin-bottom: calc(var(--gooey-size) * 0.214);
+}
+
+.compare-slot-head label {
+  margin-bottom: 0;
+}
+
+.gooey-delete-confirm {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  width: calc(var(--gooey-size) * 4.8);
+  height: calc(var(--gooey-size) * 1.4);
+  /* The stage area itself paints nothing: the cream card shows through.
+     Only the actual controls (trigger circle, pill buttons) take pointer
+     events, so the invisible stage never blocks the textarea below. */
+  background: transparent;
+  pointer-events: none;
+}
+
+.gooey-delete-confirm .gooey-canvas {
+  background: transparent;
+  pointer-events: none;
+}
+
+.gooey-delete-confirm button {
+  min-height: 0;
+}
+
+.gooey-delete-confirm .gooey-trigger {
+  /* The global button rule's backdrop-filter would repaint the card inside
+     this box, so kill it (and any background) outright. The live trigger is
+     sized to the resting circle only — at the stage's right edge, flush
+     with the textarea's right edge (the stage is anchored right: 0) — not
+     the whole stage. The JS draws the resting circle at the same spot. */
+  left: auto !important;
+  top: 50% !important;
+  right: 0 !important;
+  bottom: auto !important;
+  width: var(--gooey-size) !important;
+  height: var(--gooey-size) !important;
+  min-height: var(--gooey-size) !important;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  pointer-events: auto;
+}
+
+.gooey-delete-confirm .gooey-pills {
+  pointer-events: none !important;
+}
+
+.gooey-delete-confirm .gooey-pill {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  pointer-events: auto !important;
+}
+
+.gooey-delete-confirm button:focus-visible {
+  outline: calc(var(--gooey-size) / 14) solid var(--link);
+  outline-offset: calc(var(--gooey-size) / 14);
+  border-radius: calc(var(--gooey-size) / 2);
+}
+
+/* Plain static fallback, used only when the expanded stage does not fit the
+   slot head (the JS adds .gooey-is-static): no canvas, ordinary buttons. */
+.gooey-delete-confirm.gooey-is-static .gooey-canvas {
+  display: none !important;
+}
+
+.gooey-delete-confirm.gooey-is-static .gooey-trigger {
+  top: 50% !important;
+  right: 0 !important;
+  bottom: auto !important;
+  left: auto !important;
+  width: var(--gooey-size) !important;
+  height: var(--gooey-size) !important;
+  min-height: var(--gooey-size) !important;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: calc(var(--gooey-size) / 28) solid var(--line-strong) !important;
+  border-radius: 50%;
+  background: var(--surface-raised) !important;
+}
+
+.gooey-delete-confirm.gooey-is-static .gooey-trigger::before {
+  content: "×";
+  color: var(--teal-deep);
+  font-size: calc(var(--gooey-size) * 0.7);
+  line-height: 1;
+}
+
+.gooey-delete-confirm.gooey-is-static.gooey-is-open .gooey-trigger {
+  display: none !important;
+}
+
+.gooey-delete-confirm.gooey-is-static .gooey-pills {
+  display: none !important;
+}
+
+.gooey-delete-confirm.gooey-is-static.gooey-is-open .gooey-pills {
+  display: flex !important;
+  top: 50% !important;
+  right: 0 !important;
+  bottom: auto !important;
+  left: auto !important;
+  align-items: center;
+  gap: calc(var(--gooey-size) * 0.18);
+  transform: translateY(-50%);
+}
+
+.gooey-delete-confirm.gooey-is-static .gooey-pill {
+  position: static !important;
+  width: auto !important;
+  height: auto !important;
+  opacity: 1 !important;
+  transform: none !important;
+  display: inline-flex;
+  align-items: center;
+  border: calc(var(--gooey-size) / 28) solid var(--line-strong) !important;
+  border-radius: calc(var(--gooey-size) / 2);
+  padding: calc(var(--gooey-size) * 0.16) calc(var(--gooey-size) * 0.32) !important;
+  min-height: var(--gooey-size) !important;
+  font-size: calc(var(--gooey-size) * 0.38) !important;
+  font-weight: 600 !important;
+  line-height: 1;
+  background: var(--surface-raised);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.gooey-delete-confirm.gooey-is-static .gooey-pill--confirm {
+  color: var(--teal-deep);
+}
+
+.gooey-delete-confirm.gooey-is-static .gooey-pill--cancel {
+  color: var(--charcoal);
+  background: var(--surface-tint);
+}
+
+.gooey-delete-confirm.gooey-is-static .gooey-pill .visually-hidden {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  white-space: nowrap;
+}
+
 .compare-warning {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);

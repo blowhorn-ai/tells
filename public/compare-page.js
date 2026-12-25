@@ -4,15 +4,53 @@ import { escapeHtml } from "./utils.js";
 const $ = (selector) => document.querySelector(selector);
 
 const slots = {
-  A: { file: $("#fileA"), text: $("#textA") },
-  B: { file: $("#fileB"), text: $("#textB") }
+  A: { file: $("#fileA"), text: $("#textA"), gooey: $("#gooeyDeleteA"), reader: null },
+  B: { file: $("#fileB"), text: $("#textB"), gooey: $("#gooeyDeleteB"), reader: null }
 };
 
+// Result placeholders captured from compare/index.html on load, so they can
+// never drift from the markup. Restored when a confirmed clear makes the last
+// comparison stale.
+const emptyResults = {
+  verdict: $("#verdictDiff").innerHTML,
+  checks: $("#checkDiff").innerHTML,
+  flags: $("#flagDiff").innerHTML
+};
+
+// The Gooey button is shown only while its box has content (pasted, typed,
+// dropped or loaded from a file) and never shifts the label line: the head
+// row keeps its height whether the button is there or not.
+function syncGooey(slot) {
+  slot.gooey.hidden = !(slot.text.value.trim() || slot.file.files?.length);
+}
+
+function clearComparison() {
+  $("#compareStatus").textContent = "";
+  const warning = $("#versionWarning");
+  warning.hidden = true;
+  warning.textContent = "";
+  $("#verdictDiff").innerHTML = emptyResults.verdict;
+  $("#checkDiff").innerHTML = emptyResults.checks;
+  $("#flagDiff").innerHTML = emptyResults.flags;
+}
+
 for (const slot of Object.values(slots)) {
+  syncGooey(slot);
+  slot.text.addEventListener("input", () => syncGooey(slot));
+  slot.gooey.addEventListener("gooey-delete-confirm", () => {
+    slot.reader?.abort();
+    slot.reader = null;
+    slot.text.value = "";
+    slot.file.value = "";
+    syncGooey(slot);
+    clearComparison();
+    slot.text.focus();
+  });
   slot.file.addEventListener("change", () => {
+    syncGooey(slot);
     const file = slot.file.files?.[0];
     if (!file) return;
-    readDropped(file, slot.text);
+    readDropped(file, slot);
   });
   const zone = slot.text.closest(".compare-slot");
   zone.addEventListener("dragover", (event) => {
@@ -24,7 +62,7 @@ for (const slot of Object.values(slots)) {
     event.preventDefault();
     zone.classList.remove("is-dragover");
     const file = event.dataTransfer?.files?.[0];
-    if (file) readDropped(file, slot.text);
+    if (file) readDropped(file, slot);
   });
 }
 
@@ -33,10 +71,15 @@ $("#compareForm").addEventListener("submit", (event) => {
   show(compareReports(slots.A.text.value, slots.B.text.value));
 });
 
-function readDropped(file, textarea) {
+function readDropped(file, slot) {
+  slot.reader?.abort();
   const reader = new FileReader();
+  slot.reader = reader;
   reader.onload = () => {
-    textarea.value = String(reader.result || "");
+    if (slot.reader !== reader) return;
+    slot.reader = null;
+    slot.text.value = String(reader.result || "");
+    syncGooey(slot);
   };
   reader.readAsText(file);
 }
