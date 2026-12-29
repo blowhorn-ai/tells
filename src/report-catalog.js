@@ -38,9 +38,9 @@ export function uaFamily(userAgent) {
     return match ? `${name} ${match[1]}` : null;
   };
   return (
-    pick(/\bEdg\/(\d+)/, "Edge") ||
+    pick(/\b(?:Edg|EdgA|EdgiOS)\/(\d+)/, "Edge") ||
     pick(/\bOPR\/(\d+)/, "Opera") ||
-    pick(/\bFirefox\/(\d+)/, "Firefox") ||
+    pick(/\b(?:Firefox|FxiOS)\/(\d+)/, "Firefox") ||
     pick(/\b(?:Chrome|Chromium|CriOS)\/(\d+)/, "Chrome") ||
     pick(/\bVersion\/(\d+)[^ ]* (?:Mobile\/\S+ )?Safari\//, "Safari") ||
     (/\bHeadlessChrome\b/.test(ua) ? "HeadlessChrome" : null) ||

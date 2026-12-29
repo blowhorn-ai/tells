@@ -131,6 +131,17 @@ describe("redactReport", () => {
     expect(uaFamily("Mozilla/5.0 Firefox/130.0")).toBe("Firefox 130");
     expect(uaFamily("curl/8.0")).toBe("Other");
   });
+
+  it.each([
+    ["Edge on iOS", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 EdgiOS/140.0.3485.54 Mobile/15E148 Safari/604.1", "Edge 140"],
+    ["Edge on Android", "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Mobile Safari/537.36 EdgA/140.0.0.0", "Edge 140"],
+    ["Edge on desktop", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36 Edg/140.0.0.0", "Edge 140"],
+    ["Firefox on iOS", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/143.0 Mobile/15E148 Safari/605.1.15", "Firefox 143"],
+    ["Chrome on iOS", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0.7339.39 Mobile/15E148 Safari/604.1", "Chrome 140"],
+    ["Safari on iOS", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1", "Safari 18"]
+  ])("names %s", (_name, ua, family) => {
+    expect(uaFamily(ua)).toBe(family);
+  });
 });
 
 describe("collection setting", () => {

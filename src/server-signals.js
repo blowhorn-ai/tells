@@ -166,7 +166,8 @@ export function analyzeHeaders(headers, ua) {
   if (isLikelyBrowser && !headers["accept-language"]) {
     reasons.push({ id: "missing_accept_language", severity: "medium", message: "Browser-like request missing Accept-Language header." });
   }
-  if ((/chrome|chromium|edg|opr/i.test(ua) && !/headlesschrome/i.test(ua)) && !hasSecChUa) {
+  // EdgiOS is Edge on iPhone and iPad. It runs on WebKit, which does not send sec-ch-ua.
+  if ((/chrome|chromium|edg(?!ios)|opr/i.test(ua) && !/headlesschrome/i.test(ua)) && !hasSecChUa) {
     reasons.push({ id: "missing_client_hints", severity: "low", message: "Chromium-like UA without sec-ch-ua client hint. Some real browsers omit this, so weak signal only." });
   }
   if (headers["content-length"] && Number(headers["content-length"]) > 0 && !headers["content-type"]) {
