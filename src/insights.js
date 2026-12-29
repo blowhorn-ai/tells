@@ -320,7 +320,7 @@ export function shareCardSvg(card) {
   const body = lines.map((text, i) => `<text x="72" y="${250 + i * 70}" font-size="52" font-weight="700" fill="#FFFFFF">${esc(text)}</text>`).join("");
   const src = CARD_ART[card.id];
   const art = src ? `<image href="${src}" x="830" y="190" width="340" height="191" preserveAspectRatio="xMidYMid meet"/>` : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="${esc(card.headline)}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" style="background:#1E2117" role="img" aria-label="${esc(card.headline)}">
 <rect width="1200" height="630" fill="#1E2117"/>
 <rect x="0" y="0" width="16" height="630" fill="#00B39F"/>
 <text x="72" y="110" font-size="30" font-weight="700" fill="#00D3A9" font-family="Helvetica, Arial, sans-serif">${esc(card.title.toUpperCase())}</text>

@@ -80,6 +80,12 @@ describe("buildInsights", () => {
     expect(windowStart(NOW, 7)).toBe("2026-11-19");
   });
 
+  it("paints the share image background past the card, at the same size", () => {
+    const root = shareCardSvg(out.cards[0]).match(/^<svg [^>]*>/)[0];
+    expect(root).toContain('style="background:#1E2117"');
+    expect(root).toContain('width="1200" height="630" viewBox="0 0 1200 630"');
+  });
+
   it("renders an escaped share image", () => {
     const svg = shareCardSvg({ ...out.cards[0], headline: 'A <b>"quote"</b> & more' });
     expect(svg).toContain("&lt;b&gt;");
