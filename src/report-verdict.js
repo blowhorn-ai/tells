@@ -421,7 +421,8 @@ export function scoreReport(
   if (browser.permissions?.notifications?.state === "default" && browser.permissions?.notifications?.permission === "default") {
     penalize(8, "notification_permission_default_state", "low", "Notification permission state is 'default'; stealth tooling has historically produced this mismatch.");
   }
-  if (browser.plugins?.length === 0 && /chrome|chromium|edg/i.test(userAgent) && !isMobileBrowser) {
+  // EdgiOS runs on WebKit. In desktop mode on iPad its User-Agent says Macintosh, so isMobileBrowser misses it.
+  if (browser.plugins?.length === 0 && /chrome|chromium|edg(?!ios)/i.test(userAgent) && !isMobileBrowser) {
     penalize(10, "empty_plugins_chromium", "medium", "Chromium-like browser reports zero plugins.");
   }
   if (browser.prototypeChecks?.nativeGetterFailures?.length) {
