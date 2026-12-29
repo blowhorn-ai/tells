@@ -31,7 +31,7 @@ export async function renderCrowd(report) {
 
     let section = document.getElementById("crowdPanel");
     if (!section) {
-      section = el("section", undefined, "card card-paper crowd-panel");
+      section = el("section", undefined, "panel card card-paper crowd-panel");
       section.id = "crowdPanel";
       section.setAttribute("aria-labelledby", "crowdTitle");
       document.getElementById("verdictCard")?.insertAdjacentElement("afterend", section);
