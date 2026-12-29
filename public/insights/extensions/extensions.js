@@ -41,7 +41,7 @@ function rankedTable(products) {
 
 function weekTable(weeks, names) {
   return `<table class="plain-table weeks"><thead><tr><th scope="col">Week of</th><th scope="col">Found in runs with checks</th></tr></thead><tbody>${weeks.map((w) =>
-    `<tr><th scope="row">${escapeHtml(w.week)}<span class="kind">${count(w.runs, "run")}</span></th><td>${w.products.length ? w.products.map((p) => `${escapeHtml(names.get(p.id) || p.id)} ${Number(p.share)}%`).join("<br>") : "None reached the minimum"}</td></tr>`).join("")}</tbody></table>`;
+    `<tr><th scope="row">${escapeHtml(w.week)}<span class="kind">${count(w.runs, "run")}</span></th><td>${w.products.length ? w.products.map((p) => `${escapeHtml(names.get(p.id) || p.id)} ${Number(p.share)}%`).join("<br>") : "None shown"}</td></tr>`).join("")}</tbody></table>`;
 }
 
 function show(headline, body = "", claim = "", quote = "") {
@@ -68,7 +68,7 @@ function renderFound(data) {
   const lead = ext.products[0];
   const headline = `${lead.name} was found in ${lead.share}% of runs with extension checks`;
   const names = new Map(ext.products.map((p) => [p.id, p.name]));
-  show(headline, `${rankedTable(ext.products)}${weekTable(ext.weeks, names)}<p class="hint">${escapeHtml(ext.note)} An extension is listed from ${ext.min_runs} runs in the window, and in a week from the same number in that week.</p>`,
+  show(headline, `${rankedTable(ext.products)}${weekTable(ext.weeks, names)}<p class="hint">${escapeHtml(ext.note)} An extension is listed from ${ext.min_runs} runs in the window. If any week found it in fewer runs than that, it is left out of the by-week figures.</p>`,
     claim, `${headline} (n = ${fmt(runs)} runs, last ${windowDays} days, as of ${data.as_of}). ${NOTE} Blowhorn Tells`);
 }
 

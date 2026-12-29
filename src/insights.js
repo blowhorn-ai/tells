@@ -113,8 +113,9 @@ export function weekStart(day) {
 }
 
 // Products ranked by the share of runs with extension checks that found them, and the same shares by week. Only
-// catalog products are read, only those with EXTENSION_MIN_RUNS runs in the window, and a week lists a product
-// only from the same number of runs in that week.
+// catalog products are read, and only those with EXTENSION_MIN_RUNS runs in the window. A product that any week found
+// in fewer runs than that is left out of every week: with only that week hidden, the window total minus the shown
+// weeks would give its count.
 function extensionData(rows) {
   const runs = new Map();
   const found = new Map();
@@ -142,12 +143,13 @@ function extensionData(rows) {
     .filter(([, n]) => n >= EXTENSION_MIN_RUNS && withChecks > 0)
     .map(([id, n]) => ({ id, name: PRODUCTS.get(id).name, category: PRODUCTS.get(id).category, runs: n, share: pct(Math.min(n, withChecks), withChecks) }))
     .sort((a, b) => b.runs - a.runs || a.id.localeCompare(b.id));
-  const shown = new Set(products.map((p) => p.id));
+  const tooFew = (id) => [...weeks.values()].some((w) => w.found.get(id) > 0 && w.found.get(id) < EXTENSION_MIN_RUNS);
+  const shownByWeek = new Set(products.map((p) => p.id).filter((id) => !tooFew(id)));
   const byWeek = [...weeks.values()].filter((w) => w.runs > 0).sort((a, b) => a.week.localeCompare(b.week))
     .map((w) => ({
       week: w.week,
       runs: w.runs,
-      products: [...w.found.entries()].filter(([id, n]) => shown.has(id) && n >= EXTENSION_MIN_RUNS).map(([id, n]) => ({ id, runs: n, share: pct(Math.min(n, w.runs), w.runs) }))
+      products: [...w.found.entries()].filter(([id, n]) => shownByWeek.has(id) && n > 0).map(([id, n]) => ({ id, runs: n, share: pct(Math.min(n, w.runs), w.runs) }))
         .sort((a, b) => b.runs - a.runs || a.id.localeCompare(b.id))
     }));
   return { runsWithChecks: withChecks, since, products, weeks: byWeek };

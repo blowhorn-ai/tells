@@ -64,7 +64,7 @@ const renderers = {
       `<tr><th scope="row"><span class="ext-date">${escapeHtml(w.week)}</span><span class="ext-n">${fmt(w.runs)} runs</span></th><td>${w.products.length ? w.products.map((p) => `<span class="ext-item">${escapeHtml(names.get(p.id) || p.id)} ${p.share}%</span>`).join("") : "None shown"}</td></tr>`).join("");
     return `<div class="ext-ranked">${barTable(card.data.products.map((p) => barRow(p.name, p.share, p.runs)), ["Extension", "Of runs", "Runs"])}</div>` +
       `<div class="ext-weeks"><table class="plain-table"><thead><tr><th scope="col">Week of</th><th scope="col">Found in runs with checks</th></tr></thead><tbody>${weeks}</tbody></table></div>` +
-      `<p class="hint">${escapeHtml(card.data.note)} An extension is listed from ${card.data.min_runs} runs in the window, and in a week from the same number in that week.</p>`;
+      `<p class="hint">${escapeHtml(card.data.note)} An extension is listed from ${card.data.min_runs} runs in the window. If any week found it in fewer runs than that, it is left out of the by-week figures.</p>`;
   },
   standouts(card) {
     return `<table class="plain-table"><thead><tr><th scope="col">Group</th><th scope="col" class="num">Runs</th><th scope="col" class="num">Flagged</th><th scope="col" class="num">Expected</th><th scope="col" class="num">Difference</th></tr></thead><tbody>${card.data.standouts.map((s) =>

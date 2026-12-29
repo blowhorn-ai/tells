@@ -16,7 +16,12 @@ const MARKER_IDS = new Set(markers.markers.map((marker) => marker.product_id));
 // product_id -> { name, category }, from the catalogs, for the insights card. Display names are never stored.
 export const PRODUCTS = new Map([...probes.probes, ...markers.markers].map((entry) => [entry.product_id, { name: entry.display_name, category: entry.category }]));
 
-// What one run adds: { ran, products }. products is sorted and holds each catalog product once.
+// The most products one run can count. Each is a D1 row written, and reports are unauthenticated, so without a limit
+// a report naming the whole catalog would use up the daily write budget faster than a real one.
+export const EXTENSION_MAX_PRODUCTS = 5;
+
+// What one run adds: { ran, products }. products is sorted by id and holds each catalog product once. Products past
+// EXTENSION_MAX_PRODUCTS in that order are not counted. The run itself still is.
 export function extensionCounters(report) {
   const ext = report?.client?.surfaces?.extensions;
   if (!ext || typeof ext !== "object" || Array.isArray(ext)) return { ran: false, products: [] };
@@ -33,5 +38,5 @@ export function extensionCounters(report) {
   }
   const probed = ext.enabled === true && ext.method !== undefined && ext.method !== "none";
   const marked = Number.isInteger(ext.markers?.checked) && ext.markers.checked > 0;
-  return { ran: probed || marked || found.size > 0, products: [...found].sort() };
+  return { ran: probed || marked || found.size > 0, products: [...found].sort().slice(0, EXTENSION_MAX_PRODUCTS) };
 }

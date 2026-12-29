@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import worker from "../src/worker.js";
 import { persistReport } from "../src/report-catalog.js";
 import { BUDGET } from "../src/report-budget.js";
-import { extensionCounters } from "../src/extension-counts.js";
+import { extensionCounters, EXTENSION_MAX_PRODUCTS, PRODUCTS } from "../src/extension-counts.js";
 import { buildInsights, shareCardSvg, weekStart, EXTENSION_MIN_RUNS } from "../src/insights.js";
 import { createWorkerEnv } from "./worker-env.js";
 import { createD1, createR2 } from "./d1-sqlite.js";
@@ -79,6 +79,28 @@ describe("extension counters at ingest", () => {
     const { env, d1 } = setup();
     await persistReport(env, report(extensions({ results: [file("grammarly")], markers: [marker("quillbot")] })), uuid(1), T0);
     expect(d1.db.prepare("SELECT d1_writes n FROM ledger").get().n).toBe(BUDGET.writesPerReport + 3);
+  });
+
+  it("counts at most EXTENSION_MAX_PRODUCTS products a run, in id order, and drops the rest", async () => {
+    const ids = ["1password", "bitwarden", "blowhorn", "dark-reader", "grammarly", "lastpass"];
+    expect(EXTENSION_MAX_PRODUCTS).toBe(5);
+    const writes = async (list) => {
+      const { env, d1 } = setup();
+      // Reversed, so the order in the report does not decide which are kept.
+      await persistReport(env, report(extensions({ results: [...list].reverse().map(file) })), uuid(1), T0);
+      return { counted: counters(d1), n: d1.db.prepare("SELECT d1_writes n FROM ledger").get().n };
+    };
+    const kept = { ...Object.fromEntries(ids.slice(0, 5).map((id) => [`ext:${id}`, 1])), "extrun:all": 1 };
+    expect(await writes(ids.slice(0, 4))).toMatchObject({ n: BUDGET.writesPerReport + 5 });
+    expect(await writes(ids.slice(0, 5))).toEqual({ counted: kept, n: BUDGET.writesPerReport + 6 });
+    expect(await writes(ids)).toEqual({ counted: kept, n: BUDGET.writesPerReport + 6 });
+  });
+
+  it("caps the writes of a run that names the whole catalog", async () => {
+    const { env, d1 } = setup();
+    const all = [...PRODUCTS.keys()];
+    await persistReport(env, report(extensions({ results: all.map(file), markers: all.map(marker) })), uuid(1), T0);
+    expect(d1.db.prepare("SELECT d1_writes n FROM ledger").get().n).toBe(BUDGET.writesPerReport + 1 + EXTENSION_MAX_PRODUCTS);
   });
 
   it("counts nothing in count mode", async () => {
@@ -179,6 +201,31 @@ describe("the extensions card", () => {
       { week: "2026-11-23", runs: 20, products: [{ id: "grammarly", runs: 10, share: 50 }] }
     ]);
     expect(weekStart("2026-11-29")).toBe("2026-11-23");
+  });
+
+  // Grammarly is found 20 times in both, split over two weeks as given. QuillBot has no week below the floor.
+  const split = (first, second) => {
+    const rows = [
+      row("extrun", "all", 30, "2026-11-17"), row("ext", "quillbot", 6, "2026-11-17"), row("ext", "grammarly", first, "2026-11-17"),
+      row("extrun", "all", 30, "2026-11-24"), row("ext", "quillbot", 7, "2026-11-24"), row("ext", "grammarly", second, "2026-11-24")
+    ];
+    return buildInsights([...base, ...rows], 30, NOW);
+  };
+
+  it("does not let a hidden week be worked out from the window total and the shown weeks", () => {
+    const built = split(EXTENSION_MIN_RUNS - 1, 21 - EXTENSION_MIN_RUNS);
+    const { data } = built.cards.find((c) => c.id === "extensions");
+    expect(data.products.find((p) => p.id === "grammarly").runs).toBe(20);
+    expect(data.weeks.map((w) => w.products.map((p) => p.id))).toEqual([["quillbot"], ["quillbot"]]);
+    expect(built.extensions.weeks).toEqual(data.weeks);
+    // The same total with another hidden count gives the same payload, so nothing in it depends on that count.
+    for (let hidden = 1; hidden < EXTENSION_MIN_RUNS; hidden++) expect(split(hidden, 20 - hidden)).toEqual(built);
+  });
+
+  it("shows every week of a product at the floor, and one with a week that did not find it", () => {
+    const weeks = (built) => built.extensions.weeks.map((w) => w.products.find((p) => p.id === "grammarly")?.runs);
+    expect(weeks(split(EXTENSION_MIN_RUNS, 20 - EXTENSION_MIN_RUNS))).toEqual([5, 15]);
+    expect(weeks(split(0, 20))).toEqual([undefined, 20]);
   });
 
   it("has share-card art and an escaped image", () => {

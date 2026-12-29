@@ -31,7 +31,9 @@ place against it, and what the figures should and should not be read as.
 - **Extension totals (#207).** The extensions card reads daily totals keyed by product ids from the
   two extension catalogs, never by visitor text, so a crafted report cannot add a key. It can still
   raise a count, so the volume cap above applies to those totals too, and a product is shown only from 5 runs
-  in the window. Runs are not people, and one visitor can make five. Detection is partial and a hit
+  in the window. A product that any week found in 1 to 4 runs is left out of the by-week view, so the window total
+  minus the shown weeks does not give that count. One run counts at most five products (`EXTENSION_MAX_PRODUCTS`), which
+  limits the D1 writes a crafted report can cause. Runs are not people, and one visitor can make five. Detection is partial and a hit
   from a page marker can be left by a script: the card is a sample, not an inventory.
 - **Labels.** Every claim carries its sample size, its window and "This is a sample of visitors,
   not the whole web."

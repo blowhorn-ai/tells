@@ -175,13 +175,16 @@
         (issue 106).</p>
       <p>The one trace is a daily total. When a run is stored, each product found
         from the two catalogs above adds one to that product's count for the day,
-        and the run adds one to the count of runs with extension checks. Wallet
+        and the run adds one to the count of runs with extension checks. One run counts at
+        most five products, the first five in product id order, and any past that are not counted. Wallet
         names, extension ids, URLs and any other text from the visitor are never
         counted. The totals are not stored with your report. They are kept with no
         time limit, and turning collection off does not take a run back out of them. The
         <a href="/insights/#card-extensions">Extensions found</a> insight shows the
         share of those runs that found each product, ranked and by week, and lists
-        a product only from 5 runs in the window. The
+        a product only from 5 runs in the window. A product that any week found in 1 to 4
+        runs is left out of the by-week figures, so that the small count cannot be worked
+        out from the window total. The
         <a href="/insights/extensions/">extensions report</a> sets those figures beside what a website can and cannot see. Detection is partial, id probes
         run on Chromium browsers only, and a miss is not proof of absence. It is a
         sample of visitors, and it never changes a score.</p>

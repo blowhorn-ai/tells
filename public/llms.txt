@@ -44,8 +44,10 @@
   plain-language insights. Display only. A miss is
   inconclusive. Stored catalog rows omit probe hits.
   Products from the probe and marker catalogs are counted in daily totals only
-  (never stored with a report); the Extensions found insight lists a product
-  from 5 runs in the window.
+  (never stored with a report), at most five products per run, the first five
+  in product id order; any past that are not counted. The Extensions found
+  insight lists a product from 5 runs in the window, and leaves it out of the
+  by-week figures when any week found it in 1 to 4 runs.
 - Open check catalog, catalog_version 1.3.0:
   https://github.com/blowhorn-ai/tells/blob/master/schemas/check-catalog.json
   (schema schemas/check-catalog.schema.json). Every check row and every
