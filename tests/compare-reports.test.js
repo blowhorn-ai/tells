@@ -173,6 +173,19 @@ describe("compareReports", () => {
     expect(mismatch.checks.length).toBeGreaterThan(0);
   });
 
+  it("skips a null entry in verdict.reasons and keeps the valid ones", () => {
+    const empty = report({ verdict: { score: 90, reasons: [null] } });
+    const comparison = compareReports(asText(empty), asText(empty));
+    expectSchema(comparison);
+    expect(comparison.verdict.reasonChanges).toEqual([]);
+
+    const mixed = report({ verdict: { score: 90, reasons: [null, { id: "navigator_webdriver", severity: "high" }] } });
+    const diff = compareReports(asText(report()), asText(mixed));
+    expectSchema(diff);
+    expect(diff.verdict.reasonChanges.map((change) => change.id)).toEqual(["navigator_webdriver"]);
+    expect(diff.checks.find((row) => row.name === "Browser data").right.status).toBe("fail");
+  });
+
   it("does not render sensitive fields that an old download may still contain", () => {
     const dirty = report({
       verdict: {

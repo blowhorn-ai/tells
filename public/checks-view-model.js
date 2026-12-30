@@ -348,7 +348,7 @@ const SEVERITY_RANK = { high: 3, medium: 2, low: 1 };
 
 export function buildCheckRows(report) {
   const context = { server: report?.server || {}, client: report?.client || null };
-  const reasons = Array.isArray(report?.verdict?.reasons) ? report.verdict.reasons : [];
+  const reasons = Array.isArray(report?.verdict?.reasons) ? report.verdict.reasons.filter(Boolean) : [];
 
   return CHECKS
     .filter((check) => !check.hidden?.(context))
