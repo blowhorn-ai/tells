@@ -1,6 +1,8 @@
 import { parseIceCandidate, sleep, unique } from "./utils.js";
 import { collectPerformanceMemorySnapshot } from "./performance-memory.js";
 
+const PING_TIMEOUT_MS = 1_000;
+
 export async function collectNetwork(state) {
   const [ping, webrtc, dnsResolver] = await Promise.all([collectPing(state), collectWebRtcLeak(), collectDnsResolver()]);
   return { ping, webrtc, dnsResolver, connection: collectConnectionInfo() };
@@ -14,7 +16,10 @@ async function collectPing(state) {
     const memory = collectPerformanceMemorySnapshot(performance.now() - state.startedAt);
     if (memory.supported) memorySamples.push(memory);
     try {
-      await fetch(buildPingUrl(i, memory), { cache: "no-store" });
+      await fetch(buildPingUrl(i, memory), {
+        cache: "no-store",
+        signal: AbortSignal.timeout(PING_TIMEOUT_MS)
+      });
       timings.push(performance.now() - start);
     } catch (error) {
       timings.push(null);
