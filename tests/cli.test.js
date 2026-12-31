@@ -1,4 +1,7 @@
+import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   CliError,
@@ -211,4 +214,56 @@ describe("main", () => {
     expect(missingBrowser.err[0]).toMatch(/Executable doesn't exist/);
     expect(missingBrowser.out).toEqual([]);
   });
+});
+
+describe("bin/tells.js piped output", () => {
+  it("writes a report larger than the pipe buffer before exiting", async () => {
+    const pad = "x".repeat(500_000);
+    const payload = JSON.stringify({
+      schema_version: 1,
+      ok: true,
+      verdict: { classification: "likely_human", score: 82 },
+      pad
+    });
+    const server = createServer((request, response) => {
+      if (request.url.startsWith("/api/check")) {
+        response.writeHead(200, { "content-type": "application/json", "content-length": Buffer.byteLength(payload) });
+        response.end(payload);
+      } else {
+        response.writeHead(404);
+        response.end("not found");
+      }
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const bin = fileURLToPath(new URL("../bin/tells.js", import.meta.url));
+    const child = spawn(
+      process.execPath,
+      [bin, "--server-only", "--url", `http://127.0.0.1:${server.address().port}/`],
+      { stdio: ["ignore", "pipe", "pipe"] }
+    );
+    const closed = new Promise((resolve, reject) => {
+      child.once("error", reject);
+      child.once("close", resolve);
+    });
+    let stderr = "";
+    child.stderr.setEncoding("utf8");
+    child.stderr.on("data", (chunk) => { stderr += chunk; });
+
+    try {
+      // Do not read stdout yet, so the child fills the pipe buffer and blocks
+      // on write. Exiting at that point would truncate the report.
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const chunks = [];
+      child.stdout.on("data", (chunk) => chunks.push(chunk));
+      const code = await closed;
+      const text = Buffer.concat(chunks).toString("utf8");
+      expect(code).toBe(EXIT.LIKELY_HUMAN);
+      expect(stderr).toContain("likely_human score=82");
+      expect(JSON.parse(text).pad).toBe(pad);
+    } finally {
+      if (child.exitCode === null) child.kill();
+      server.close();
+      server.closeAllConnections?.();
+    }
+  }, 15_000);
 });
