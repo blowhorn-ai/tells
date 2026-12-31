@@ -16,6 +16,7 @@ import { renderReport, renderVerdictCard, renderVoice, setStatus } from "./ui.js
 import { failureVoice, verdictVoice } from "./voice.js";
 import { guessPlatformOs, guessUaOs, simplifyPerformanceEntry } from "./utils.js";
 
+const SCORING_TIMEOUT_MS = 15_000;
 let latestRun = 0;
 
 // Resolves true when the server returned a verdict, false when the run failed, and null when a newer run
@@ -119,14 +120,25 @@ function notTakenInteraction() {
 async function postReport(client) {
   const headers = { "Content-Type": "application/json", [RUN_HEADER]: currentRunId() };
   if (!isCollectionOn()) headers[COLLECT_HEADER] = "off";
-  const response = await fetch("/api/report", {
-    method: "POST",
-    headers,
-    body: JSON.stringify(client)
-  });
-  const data = await response.json();
-  if (!response.ok || !data.ok) throw new Error(data.error || `HTTP ${response.status}`);
-  return data;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), SCORING_TIMEOUT_MS);
+  try {
+    const response = await fetch("/api/report", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(client),
+      signal: controller.signal
+    });
+    // The deadline stays active until the entire report body has arrived.
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.error || `HTTP ${response.status}`);
+    return data;
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error("Scoring took too long.");
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 function collectPageData(state) {
