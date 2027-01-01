@@ -28,6 +28,11 @@ export async function runChecks(state, { sameRun = false } = {}) {
   if (!sameRun) newRunId();
   const isLatest = () => run === latestRun;
   const runBtn = $("#runBtn");
+  // Disabling the button drops its focus. Remember it, and whether the user clicks elsewhere meanwhile.
+  const hadFocus = document.activeElement === runBtn;
+  let clickedElsewhere = false;
+  const onPointerDown = (event) => { if (event.target !== runBtn) clickedElsewhere = true; };
+  document.addEventListener("pointerdown", onPointerDown, true);
   runBtn.disabled = true;
   renderVoice(verdictVoice("pending"), "Collecting signals in this browser.");
   renderVerdictCard(null);
@@ -81,7 +86,13 @@ export async function runChecks(state, { sameRun = false } = {}) {
     showInteractionStatus(state, "The verdict could not be scored. Press Run the inspection to send the interaction test again.");
     return false;
   } finally {
-    if (isLatest()) runBtn.disabled = false;
+    document.removeEventListener("pointerdown", onPointerDown, true);
+    if (isLatest()) {
+      runBtn.disabled = false;
+      if (hadFocus && !clickedElsewhere && [runBtn, document.body].includes(document.activeElement)) {
+        runBtn.focus({ preventScroll: true });
+      }
+    }
   }
 }
 
