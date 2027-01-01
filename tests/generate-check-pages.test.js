@@ -42,7 +42,8 @@ describe("generated check pages", () => {
       expect(index).toContain(check.name);
       expect(html).toContain(check.name);
       expect(html).toContain(`Group: ${check.group}.`);
-      expect(html).toContain(`Since ${check.since}.`);
+      expect(html).toContain(check.since === "master" ? "Not yet in a release." : `Since ${check.since}.`);
+      expect(html).not.toMatch(/since master/i);
       expect(html).toContain(`Catalog ${catalog.catalog_version}.`);
       for (const read of check.reads) expect(html, read).toContain(read);
       for (const rule of Object.values(check.rules)) {
@@ -51,7 +52,7 @@ describe("generated check pages", () => {
       if (check.note) expect(html).toContain(check.note);
       for (const reason of check.reasons) {
         expect(html).toContain(reason.id);
-        expect(html).toContain(`since ${reason.since}`);
+        expect(html).toContain(reason.since === "master" ? "not yet in a release" : `since ${reason.since}`);
         if (reason.note) expect(html).toContain(reason.note);
         if (reason.outcomes) {
           for (const outcome of reason.outcomes) {
@@ -71,5 +72,29 @@ describe("generated check pages", () => {
     for (const { path, html } of generatedPages(catalog)) {
       expect(pageAt(path), path).toBe(html);
     }
+  });
+
+  it("renders unreleased master entries with readable wording", () => {
+    const html = renderCheckPage(
+      { catalog_version: "9.9.9" },
+      {
+        id: "example",
+        name: "Example",
+        group: "automation",
+        slug: "example",
+        page: "/checks/example/",
+        since: "master",
+        reads: ["a reading"],
+        rules: { pass: "passes" },
+        reasons: [
+          { id: "unreleased_reason", severity: "low", points: 0, since: "master" },
+          { id: "released_reason", severity: "low", points: 0, since: "v0.2.0" }
+        ]
+      }
+    );
+    expect(html).toContain("Not yet in a release.");
+    expect(html).toContain("not yet in a release");
+    expect(html).toContain("since v0.2.0");
+    expect(html).not.toMatch(/since master/i);
   });
 });

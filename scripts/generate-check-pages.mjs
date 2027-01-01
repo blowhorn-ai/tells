@@ -151,6 +151,11 @@ function groupLabel(key) {
   return group.label;
 }
 
+function sinceText(since, capitalized = false) {
+  if (since === "master") return capitalized ? "Not yet in a release" : "not yet in a release";
+  return `${capitalized ? "Since" : "since"} ${since}`;
+}
+
 function reasonText(reason) {
   const bits = [];
   if (reason.outcomes) {
@@ -158,7 +163,7 @@ function reasonText(reason) {
   } else {
     bits.push(`${reason.severity}, ${reason.points} points`);
   }
-  bits.push(`since ${reason.since}`);
+  bits.push(sinceText(reason.since));
   if (reason.affects_row === false) bits.push("does not change the check row");
   if (reason.provisional === true) bits.push("provisional");
   let text = bits.join(". ");
@@ -214,7 +219,7 @@ ${check.launch_flags.map((item) => `          <li><code>${escapeHtml(item.flag)}
   const main = `  <main id="main" class="wrap doc-page">
     <p class="eyebrow"><a href="/checks/">Check guide</a> · ${escapeHtml(label)}</p>
     <h1>${escapeHtml(check.name)}</h1>
-    <p class="lede">Group: ${escapeHtml(check.group)}. Since ${escapeHtml(check.since)}. Catalog ${escapeHtml(catalog.catalog_version)}.</p>
+    <p class="lede">Group: ${escapeHtml(check.group)}. ${escapeHtml(sinceText(check.since, true))}. Catalog ${escapeHtml(catalog.catalog_version)}.</p>
 ${sections.join("\n\n")}
   </main>`;
   return page(
