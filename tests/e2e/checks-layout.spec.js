@@ -886,6 +886,8 @@ test.describe("check status filters", () => {
 });
 
 test.describe("verdict track in forced colours", () => {
+  test.use({ forcedColors: "active" });
+
   test("the three verdict bands stay distinguishable with forced colours active", async ({ page }) => {
     // Force colours override author backgrounds; without the fix all three bands
     // compute to the same Canvas white and the track vanishes.
