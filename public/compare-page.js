@@ -11,6 +11,7 @@ const slots = {
 for (const slot of Object.values(slots)) {
   slot.file.addEventListener("change", () => {
     const file = slot.file.files?.[0];
+    slot.file.value = "";
     if (!file) return;
     readDropped(file, slot.text);
   });

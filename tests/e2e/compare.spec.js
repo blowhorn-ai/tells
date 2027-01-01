@@ -21,6 +21,26 @@ const bot = {
   client: { browser: { webdriver: true, userAgent: "Mozilla/5.0", languages: ["en"] } }
 };
 
+test("compare loads the same file again after the text box is cleared", async ({ page }) => {
+  await page.goto("/compare/");
+
+  await page.locator("#fileA").setInputFiles({
+    name: "report.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(human))
+  });
+  await expect(page.locator("#textA")).toHaveValue(JSON.stringify(human));
+  await expect(page.locator("#fileA")).toHaveValue("");
+
+  await page.locator("#textA").fill("");
+  await page.locator("#fileA").setInputFiles({
+    name: "report.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(human))
+  });
+  await expect(page.locator("#textA")).toHaveValue(JSON.stringify(human));
+});
+
 test("compare view loads, rejects invalid input, and shows a verdict difference", async ({ page }) => {
   const apiCalls = [];
   page.on("request", (request) => {
