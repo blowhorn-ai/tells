@@ -884,3 +884,23 @@ test.describe("check status filters", () => {
     expect(await page.locator("#jsonOut").textContent()).toBe(rawJsonBefore);
   });
 });
+
+test.describe("verdict track in forced colours", () => {
+  test("the three verdict bands stay distinguishable with forced colours active", async ({ page }) => {
+    // Force colours override author backgrounds; without the fix all three bands
+    // compute to the same Canvas white and the track vanishes.
+    await page.goto("/");
+    await expect(page.locator("#verdictWord")).not.toHaveText("In progress", { timeout: 20_000 });
+
+    const bands = await page.locator(".verdict-band").evaluateAll((els) =>
+      els.map((el) => {
+        const cs = getComputedStyle(el);
+        return { background: cs.backgroundColor, borderColor: cs.borderColor };
+      })
+    );
+    expect(bands).toHaveLength(3);
+    const bg = bands.map((b) => b.background);
+    // Each band must keep its own fill and not collapse to a single colour.
+    expect(new Set(bg).size).toBe(3);
+  });
+});
