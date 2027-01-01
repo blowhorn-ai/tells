@@ -1,6 +1,9 @@
 /* The insights report. Blowhorn tokens come from /styles.css (teal, teal-bright, charcoal, near-black, yellow, cream). */
 .insights-page .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 20px 0; }
 .insights-page .toolbar [aria-pressed="true"] { background: var(--teal); color: var(--on-teal); border-color: var(--teal); }
+@media (forced-colors: active) {
+  .insights-page .toolbar [aria-pressed="true"] { background: Highlight; color: HighlightText; border-color: Highlight; }
+}
 .insights-page .cards { display: grid; gap: 20px; margin-top: 20px; }
 .insights-page .insight h2 { margin: 4px 0 14px; font-size: clamp(1.25rem, 2.2vw, 1.7rem); }
 .insights-page .note { color: var(--link); }
