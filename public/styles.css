@@ -642,6 +642,13 @@ h3 {
   transition: left 220ms ease;
 }
 
+@media (forced-colors: active) {
+  /* Keep the three verdict bands visible and distinguishable when forced
+     colours override author backgrounds. The bands carry the bot/unsure/human
+     meaning purely through colour, so preserve their fills here. */
+  .verdict-track { forced-color-adjust: none; }
+}
+
 .verdict-bands {
   margin-top: 6px;
   font-family: var(--mono);
