@@ -235,6 +235,32 @@ test("Link says when the permalink could not be copied, and still jumps to the c
   await expect(page).toHaveURL(/#card-datacenter$/);
 });
 
+test("the selected window is marked in forced colors", async ({ browser }) => {
+  const context = await browser.newContext({ forcedColors: "active" });
+  const page = await context.newPage();
+  await page.route("**/api/insights?*", (route) => route.fulfill({
+    json: { enabled: true, empty: false, cards: CARDS }
+  }));
+  await page.goto("/insights/");
+  await expect(page.locator("#cards .insight")).toHaveCount(CARDS.length);
+
+  const rgb = (style) => style.match(/[\d.]+/g).slice(0, 3).join(",");
+  const selected = page.getByRole("button", { name: "30 days" });
+  const unselected = page.getByRole("button", { name: "7 days" });
+  await expect(selected).toHaveAttribute("aria-pressed", "true");
+  const colours = async (locator) => locator.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return { background: cs.backgroundColor, color: cs.color };
+  });
+  const on = await colours(selected);
+  const off = await colours(unselected);
+  // Forced colors overrides the teal background, so without system colours both
+  // buttons compute to the same white background and black text.
+  expect(rgb(on.background)).not.toBe(rgb(off.background));
+  expect(rgb(on.color)).not.toBe(rgb(off.color));
+  await context.close();
+});
+
 test("Link leaves modified and middle clicks to the browser", async ({ page }) => {
   await openWithClipboard(page, "/insights/?window=30");
   const link = page.locator("#card-datacenter [data-permalink]");
