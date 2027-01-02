@@ -52,20 +52,12 @@ export function insightsRefreshResponse(body, status, headers = {}) {
 
 const COMPACTION_BEHIND = "Insights compaction is still behind, so the report was not rebuilt";
 
-// Prune and compact only when a rebuild is due. A failed compaction is rethrown after pruning, and the
-// caller does not publish: the next attempt continues from the rows this one committed.
+// Prune before compaction when a rebuild is due. A failed compaction stops
+// publication, and the next attempt continues from the rows this one committed.
 async function compactBeforeRebuild(env, now) {
   await pruneShares(env, now);
-  let compacted = null;
-  let compactionError = null;
-  try {
-    compacted = await compactReports(env, now);
-  } catch (error) {
-    compactionError = error;
-  }
   await pruneReports(env, now);
-  if (compactionError) throw compactionError;
-  return compacted;
+  return compactReports(env, now);
 }
 
 async function budgetOffResponse(env) {

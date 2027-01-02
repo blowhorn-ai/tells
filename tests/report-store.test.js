@@ -303,11 +303,45 @@ describe("prune and total", () => {
     expect(d1.db.prepare("SELECT SUM(pruned) p FROM ledger").get().p).toBe(1);
   });
 
-  it("never deletes rows that are not aggregated yet", async () => {
+  it("keeps waiting rows until their own expiration even with collection disabled", async () => {
     const { env, d1 } = setup();
     await persistReport(env, report(), uuid(1), T0);
-    await pruneReports(env, new Date("2027-03-01T03:17:00Z"));
+    env.COLLECT_DISABLED = "1";
+    const expires = new Date(d1.db.prepare("SELECT expires_at FROM reports").get().expires_at);
+    expect(await pruneReports(env, new Date(expires.getTime() - 1))).toBe(true);
     expect(d1.db.prepare("SELECT COUNT(*) n FROM reports").get().n).toBe(1);
+    expect(await pruneReports(env, expires)).toBe(true);
+    expect(d1.db.prepare("SELECT COUNT(*) n FROM reports").get().n).toBe(0);
+    expect(await collectionStats(env, expires)).toMatchObject({ total_collected: 1, held_now: 0 });
+  });
+
+  it("deletes an expired waiting report during the scheduled job even if archiving fails", async () => {
+    const { env, d1, r2 } = setup();
+    const cleanupTime = new Date("2027-03-01T03:17:00Z");
+    await persistReport(env, report(), uuid(1), T0);
+    await persistReport(env, report(), uuid(2), new Date("2027-02-28T23:30:00Z"));
+    r2.put = async () => {
+      expect(d1.db.prepare("SELECT 1 FROM reports WHERE run_id = ?").get(uuid(1))).toBeUndefined();
+      throw new Error("R2 down");
+    };
+
+    await expect(worker.scheduled({ scheduledTime: cleanupTime.getTime() }, env, {})).rejects.toThrow("R2 down");
+    expect(d1.db.prepare("SELECT run_id, state FROM reports").all()).toEqual([{ run_id: uuid(2), state: 0 }]);
+    expect(await collectionStats(env, cleanupTime)).toMatchObject({ total_collected: 2, held_now: 1 });
+  });
+
+  it("skips expired rows when the archive job runs again before daily cleanup", async () => {
+    const { env, d1, r2 } = setup();
+    const retryTime = new Date("2027-03-01T11:17:00Z");
+    await persistReport(env, report(), uuid(1), T0);
+    await persistReport(env, report(), uuid(2), new Date("2027-03-01T10:30:00Z"));
+
+    expect(await compactReports(env, retryTime)).toMatchObject({ compacted: 1, pending: false });
+    expect(r2.objects.size).toBe(1);
+    const [[, body]] = [...r2.objects];
+    expect(JSON.parse(gunzipSync(body).toString()).run_id).toBe(uuid(2));
+    expect(d1.db.prepare("SELECT state FROM reports WHERE run_id = ?").get(uuid(1)).state).toBe(0);
+    expect(d1.db.prepare("SELECT n FROM agg_counts WHERE dim = 'total'").all()).toEqual([{ n: 1 }]);
   });
 
   it("keeps the total when a visitor removes a run, and counts the removal once", async () => {

@@ -93,7 +93,7 @@ function chunkSize(rows) {
 
 // Everything one chunk changes in D1 as a single batch: the aggregates, the raw object records, the state mark
 // and the ledger. D1 runs a batch as one transaction, so it all commits or none of it does.
-function planChunk(env, part, cutoff, objects, day) {
+function planChunk(env, part, cutoff, expiresAfter, objects, day) {
   const cells = new Map();
   const bump = (d, dim, k) => {
     const id = `${d}\u0000${dim}\u0000${k}`;
@@ -117,8 +117,8 @@ function planChunk(env, part, cutoff, objects, day) {
     statements.push(env.REPORTS.prepare("INSERT OR REPLACE INTO raw_objects (key, hour, bytes, reports) VALUES (?, ?, ?, ?)")
       .bind(object.key, object.hour, object.bytes, object.reports));
   }
-  statements.push(env.REPORTS.prepare("UPDATE reports SET state = 1 WHERE state = 0 AND rowid <= ? AND received_at < ?")
-    .bind(part[part.length - 1].id, cutoff));
+  statements.push(env.REPORTS.prepare("UPDATE reports SET state = 1 WHERE state = 0 AND rowid <= ? AND received_at < ? AND expires_at > ?")
+    .bind(part[part.length - 1].id, cutoff, expiresAfter));
   const bytes = objects.reduce((sum, object) => sum + object.bytes, 0);
   statements.push(env.REPORTS.prepare(
     `INSERT INTO ledger (period, d1_writes) VALUES (?, ?)
@@ -154,12 +154,13 @@ export async function compactReports(env, now = new Date()) {
   if (mode === "off") return { mode };
 
   const cutoff = hourStart(now).toISOString();
-  const day = now.toISOString().slice(0, 10);
+  const expiresAfter = now.toISOString();
+  const day = expiresAfter.slice(0, 10);
   const total = { mode, compacted: 0, objects: 0, cells: 0 };
   for (let batch = 0; batch < MAX_BATCHES; batch += 1) {
     const found = await env.REPORTS.prepare(
-      "SELECT rowid AS id, * FROM reports WHERE state = 0 AND received_at < ? ORDER BY rowid LIMIT ?"
-    ).bind(cutoff, CHUNK).all();
+      "SELECT rowid AS id, * FROM reports WHERE state = 0 AND received_at < ? AND expires_at > ? ORDER BY rowid LIMIT ?"
+    ).bind(cutoff, expiresAfter, CHUNK).all();
     const waiting = found?.results || [];
     if (waiting.length === 0) break;
     const part = waiting.slice(0, chunkSize(waiting));
@@ -188,24 +189,24 @@ export async function compactReports(env, now = new Date()) {
       }
     }
 
-    const plan = planChunk(env, part, cutoff, objects, day);
+    const plan = planChunk(env, part, cutoff, expiresAfter, objects, day);
     await env.REPORTS.batch(plan.statements);
     total.compacted += plan.count;
     total.objects += plan.objects;
     total.cells += plan.cells;
     if (waiting.length < CHUNK && part.length === waiting.length) break;
   }
-  // Eight batches is the cap. Rows from before this hour that are still waiting stay for the next run,
-  // and the caller must not treat the report as caught up.
+  // Eight batches is the cap. Eligible rows still waiting stay for the next
+  // run, and the caller must not treat the report as caught up.
   const leftover = await env.REPORTS.prepare(
-    "SELECT 1 AS pending FROM reports WHERE state = 0 AND received_at < ? LIMIT 1"
-  ).bind(cutoff).first();
+    "SELECT 1 AS pending FROM reports WHERE state = 0 AND received_at < ? AND expires_at > ? LIMIT 1"
+  ).bind(cutoff, expiresAfter).first();
   total.pending = Boolean(leftover);
   return total;
 }
 
-// Deletes catalog rows and R2 objects past the retention for the current mode. Aggregates are kept. Rows that
-// have not been aggregated yet are never deleted.
+// The report's own expiration applies regardless of archive status. Earlier
+// budget cutoffs apply to aggregated rows and R2 objects. Aggregates are kept.
 export async function pruneReports(env, now = new Date()) {
   if (!env?.REPORTS) return false;
   try {
@@ -213,14 +214,15 @@ export async function pruneReports(env, now = new Date()) {
     const mode = usage ? computeMode(usage) : "off";
     const days = retentionDays(mode);
     const cutoff = new Date(now.getTime() - days * 86400000).toISOString();
+    const expiresAt = now.toISOString();
     await env.REPORTS.batch([
-      env.REPORTS.prepare("DELETE FROM reports WHERE state = 1 AND received_at < ?").bind(cutoff),
+      env.REPORTS.prepare("DELETE FROM reports WHERE expires_at <= ? OR (state = 1 AND received_at < ?)").bind(expiresAt, cutoff),
       env.REPORTS.prepare(
         `INSERT INTO ledger (period, pruned, d1_writes) SELECT ?, changes(), changes() * 2 WHERE changes() > 0
          ON CONFLICT(period) DO UPDATE SET pruned = pruned + excluded.pruned, d1_writes = d1_writes + excluded.d1_writes`
-      ).bind(now.toISOString().slice(0, 10)),
+      ).bind(expiresAt.slice(0, 10)),
       // The removal request already reserved the write for pruning its marker.
-      env.REPORTS.prepare("DELETE FROM report_opt_outs WHERE expires_at <= ?").bind(now.toISOString())
+      env.REPORTS.prepare("DELETE FROM report_opt_outs WHERE expires_at <= ?").bind(expiresAt)
     ]);
     let freed = 0;
     for (;;) {
