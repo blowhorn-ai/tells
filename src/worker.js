@@ -251,8 +251,9 @@ export default {
   async scheduled(controller, env, ctx) {
     const when = new Date(controller?.scheduledTime ?? Date.now());
     const work = (async () => {
-      // First, so a failure in a later step cannot hold back the 30-day deletion.
+      // Do expiration work before compaction so archiving cannot hold it back.
       await pruneShares(env, when);
+      if (when.getUTCHours() === 3) await pruneReports(env, when);
       // Compaction is the one step here that throws (an R2 put or a D1 batch can fail). Its error is held
       // until the steps after it have run, so a compaction that keeps failing cannot freeze the insights
       // report: the chunks it did commit are whole, and the report's windows still move with the date.
@@ -265,7 +266,6 @@ export default {
       }
       try {
         if (!compacted?.skipped && compacted?.mode !== "off") await refreshInsights(env, when);
-        if (when.getUTCHours() === 3) await pruneReports(env, when);
       } finally {
         // Thrown last so the invocation is still recorded as failed. In a finally block it also wins over
         // a later error, which is the consequence rather than the cause.

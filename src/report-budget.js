@@ -17,7 +17,8 @@ export const BUDGET = Object.freeze({
 
 export const MODES = Object.freeze(["normal", "tighten", "sample", "aggregate", "count", "off"]);
 
-// Retention by mode (days). Aggregates are rolled up before anything is deleted, so shortening loses no figure.
+// Retention by mode (days). The shorter windows apply after rollup. A report's
+// own expiration still applies if the hourly job could not aggregate it.
 export const RETENTION_DAYS_BY_MODE = Object.freeze({
   normal: 90, tighten: 30, sample: 14, aggregate: 14, count: 14, off: 14
 });
