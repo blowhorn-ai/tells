@@ -143,6 +143,7 @@
                   "client_hint_high_entropy_mismatch",
                   "ua_data_high_entropy_mismatch",
                   "mobile_touch_mismatch",
+                  "mac_arm_intel_gpu",
                   "notification_permission_default_state",
                   "empty_plugins_chromium",
                   "prototype_getter_not_native",

@@ -87,6 +87,7 @@ export const REASON_IDS = Object.freeze([
   "client_hint_high_entropy_mismatch",
   "ua_data_high_entropy_mismatch",
   "mobile_touch_mismatch",
+  "mac_arm_intel_gpu",
   "notification_permission_default_state",
   "empty_plugins_chromium",
   "prototype_getter_not_native",
@@ -255,7 +256,7 @@ export const CATEGORY_CAPS = Object.freeze({
   },
   platform: {
     cap: 40,
-    ids: ["ua_platform_mismatch", "worker_platform_mismatch", "iframe_platform_mismatch", "request_client_ua_mismatch", "client_hint_platform_mismatch", "client_hint_mobile_mismatch", "client_hint_high_entropy_mismatch", "ua_data_high_entropy_mismatch", "mobile_touch_mismatch"]
+    ids: ["ua_platform_mismatch", "worker_platform_mismatch", "iframe_platform_mismatch", "request_client_ua_mismatch", "client_hint_platform_mismatch", "client_hint_mobile_mismatch", "client_hint_high_entropy_mismatch", "ua_data_high_entropy_mismatch", "mobile_touch_mismatch", "mac_arm_intel_gpu"]
   },
   headers: {
     cap: 40,
@@ -413,6 +414,16 @@ export function scoreReport(
   }
   if (consistency.userAgentDataHighEntropyMismatch) {
     penalize(14, "ua_data_high_entropy_mismatch", "medium", "High-entropy UA data differs across browser execution contexts.", consistency.userAgentDataHighEntropyMismatch);
+  }
+  // Apple Silicon Macs have no Intel GPU. Intel Macs report x86, and Chrome under
+  // Rosetta still reports arm with an Apple GPU, so neither matches.
+  const uaData = browser.userAgentData;
+  if (uaData?.platform === "macOS" && uaData.highEntropy?.architecture === "arm") {
+    const webglRenderer = fingerprints.webgl?.params?.unmaskedRenderer || "";
+    const webgpuVendor = fingerprints.webgpu?.adapterInfo?.vendor || "";
+    if (/\bintel\b/i.test(webglRenderer) || /^intel$/i.test(webgpuVendor)) {
+      penalize(0, "mac_arm_intel_gpu", "low", "Client hints report an ARM Mac but the GPU is reported as Intel.", { architecture: "arm", webglRenderer, webgpuVendor });
+    }
   }
   if (consistency.mobileTouchMismatch) {
     penalize(12, "mobile_touch_mismatch", "medium", "Mobile User-Agent has no matching touch capability surface.", consistency.mobileTouchMismatch);

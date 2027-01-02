@@ -345,6 +345,7 @@ describe("verdict card fields", () => {
     for (const headers of requests) {
       score(await collectServer(new Request("https://tells.test/api/report", { method: "POST", headers }), { IP_INTEL_PROVIDER: "none" }), {});
     }
+    score({}, { browser: { userAgentData: { platform: "macOS", highEntropy: { architecture: "arm" } } }, fingerprints: { webgpu: { adapterInfo: { vendor: "intel" } } } });
     const flagged = { reason: "test" };
     const heap = { supported: true, usedJSHeapSize: 0, totalJSHeapSize: 0, jsHeapSizeLimit: 0, usedRatio: 2 };
     score({
