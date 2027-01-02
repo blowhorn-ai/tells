@@ -415,8 +415,8 @@ export function scoreReport(
   if (consistency.userAgentDataHighEntropyMismatch) {
     penalize(14, "ua_data_high_entropy_mismatch", "medium", "High-entropy UA data differs across browser execution contexts.", consistency.userAgentDataHighEntropyMismatch);
   }
-  // Apple Silicon Macs have no Intel GPU. Intel Macs report x86, and x64 browsers
-  // under Rosetta still see an Apple GPU, so neither matches.
+  // Apple Silicon Macs have no Intel GPU. Intel Macs report x86, and Chrome under
+  // Rosetta still reports arm with an Apple GPU, so neither matches.
   const uaData = browser.userAgentData;
   if (uaData?.platform === "macOS" && uaData.highEntropy?.architecture === "arm") {
     const webglRenderer = fingerprints.webgl?.params?.unmaskedRenderer || "";

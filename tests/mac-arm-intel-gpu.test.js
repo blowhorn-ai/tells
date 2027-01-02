@@ -31,8 +31,8 @@ describe("mac_arm_intel_gpu", () => {
     expect(flagged({ architecture: "x86", renderer: INTEL, vendor: "intel" })).toBe(false);
   });
 
-  it("does not flag Rosetta, which reports x86 with an Apple GPU", () => {
-    expect(flagged({ architecture: "x86", renderer: APPLE, vendor: "apple" })).toBe(false);
+  it("does not flag Rosetta, which reports arm with an Apple GPU", () => {
+    expect(flagged({ architecture: "arm", renderer: APPLE.replace("M1", "M5"), vendor: "apple" })).toBe(false);
   });
 
   it("does not flag Apple Silicon or missing GPU data", () => {
