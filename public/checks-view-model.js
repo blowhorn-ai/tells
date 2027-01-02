@@ -134,7 +134,7 @@ export const CHECKS = [
     group: "automation",
     pass: ({ client }) => client?.browser?.webdriver === true ? "WebDriver detected" : "WebDriver not detected",
     slug: "browser-data",
-    reasons: ["navigator_webdriver", "client_headless_user_agent", "empty_plugins_chromium", "plugin_reference_mismatch", "plugin_item_overflow", "prototype_getter_not_native", "screen_viewport_impossible", "mobile_touch_mismatch", "notification_permission_default_state", "notification_permission_contradiction"],
+    reasons: ["navigator_webdriver", "client_headless_user_agent", "empty_plugins_chromium", "plugin_reference_mismatch", "plugin_item_overflow", "prototype_getter_not_native", "screen_viewport_impossible", "mobile_touch_mismatch", "mac_arm_intel_gpu", "notification_permission_default_state", "notification_permission_contradiction"],
     available: ({ client }) => Boolean(client?.browser),
     observe: ({ client }) => {
       const browser = client.browser;
@@ -486,6 +486,7 @@ export const REASON_PLAIN = {
   accept_language_mismatch: "Language headers differ from the browser",
   client_hint_platform_mismatch: "Client hints disagree on platform",
   client_hint_mobile_mismatch: "Client hints disagree on mobile",
+  mac_arm_intel_gpu: "ARM Mac reports an Intel GPU",
   client_hint_high_entropy_mismatch: "Client hints disagree on detailed platform data",
   ua_data_high_entropy_mismatch: "Platform data differs between browser contexts",
   mobile_touch_mismatch: "Mobile user agent without touch support",

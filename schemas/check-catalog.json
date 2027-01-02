@@ -373,6 +373,12 @@
           "since": "v0.2.0"
         },
         {
+          "id": "mac_arm_intel_gpu",
+          "points": 14,
+          "severity": "medium",
+          "since": "master"
+        },
+        {
           "id": "notification_permission_default_state",
           "points": 8,
           "severity": "low",

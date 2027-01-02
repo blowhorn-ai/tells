@@ -168,6 +168,7 @@ const triggers = {
   request_client_ua_mismatch: () => reason({}, quietClient({ consistency: { userAgentMismatch: { requestUserAgent: "a", browserUserAgent: "b" } } }), "request_client_ua_mismatch"),
   accept_language_mismatch: () => reason({}, quietClient({ consistency: { acceptLanguageMismatch: { requestLanguages: ["de"], browserLanguages: ["en"] } } }), "accept_language_mismatch"),
   client_hint_platform_mismatch: () => reason({}, quietClient({ consistency: { clientHintPlatformMismatch: { requestPlatform: "Windows", browserPlatform: "macOS" } } }), "client_hint_platform_mismatch"),
+  mac_arm_intel_gpu: () => reason({}, quietClient({ browser: { userAgentData: { platform: "macOS", highEntropy: { architecture: "arm" } } }, fingerprints: { webgpu: { adapterInfo: { vendor: "intel" } } } }), "mac_arm_intel_gpu"),
   client_hint_mobile_mismatch: () => reason({}, quietClient({ consistency: { clientHintMobileMismatch: { requestMobile: false, browserMobile: true } } }), "client_hint_mobile_mismatch"),
   client_hint_high_entropy_mismatch: () => reason({}, quietClient({ consistency: { clientHintHighEntropyMismatch: { mismatches: ["platform"] } } }), "client_hint_high_entropy_mismatch"),
   ua_data_high_entropy_mismatch: () => reason({}, quietClient({ consistency: { userAgentDataHighEntropyMismatch: { platform: ["macOS", "Linux"] } } }), "ua_data_high_entropy_mismatch"),
