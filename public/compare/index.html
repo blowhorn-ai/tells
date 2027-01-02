@@ -53,14 +53,32 @@
         <h2>The two files</h2>
         <div class="compare-slots">
           <div class="compare-slot">
-            <label for="textA">Report A</label>
+            <div class="compare-slot-head">
+              <label for="textA">Report A</label>
+              <div class="gooey-delete-confirm" id="gooeyDeleteA" data-gooey-delete-confirm="true" data-confirm-text="Confirm" data-cancel-text="Cancel" hidden>
+                <button type="button" class="gooey-trigger" aria-label="Clear Report A" aria-expanded="false" aria-controls="gooeyDeleteA-pills"><span class="gooey-trigger-icon" aria-hidden="true"></span><span class="visually-hidden">Clear Report A</span></button>
+                <div class="gooey-pills" id="gooeyDeleteA-pills" aria-hidden="true">
+                  <button type="button" class="gooey-pill gooey-pill--confirm" aria-label="Confirm clearing Report A"><span class="visually-hidden">Confirm</span></button>
+                  <button type="button" class="gooey-pill gooey-pill--cancel" aria-label="Cancel clearing Report A"><span class="visually-hidden">Cancel</span></button>
+                </div>
+              </div>
+            </div>
             <textarea id="textA" name="reportA" spellcheck="false" placeholder="Paste report JSON"></textarea>
             <label class="compare-file" for="fileA">Or choose a file
               <input id="fileA" type="file" accept="application/json,.json">
             </label>
           </div>
           <div class="compare-slot">
-            <label for="textB">Report B</label>
+            <div class="compare-slot-head">
+              <label for="textB">Report B</label>
+              <div class="gooey-delete-confirm" id="gooeyDeleteB" data-gooey-delete-confirm="true" data-confirm-text="Confirm" data-cancel-text="Cancel" hidden>
+                <button type="button" class="gooey-trigger" aria-label="Clear Report B" aria-expanded="false" aria-controls="gooeyDeleteB-pills"><span class="gooey-trigger-icon" aria-hidden="true"></span><span class="visually-hidden">Clear Report B</span></button>
+                <div class="gooey-pills" id="gooeyDeleteB-pills" aria-hidden="true">
+                  <button type="button" class="gooey-pill gooey-pill--confirm" aria-label="Confirm clearing Report B"><span class="visually-hidden">Confirm</span></button>
+                  <button type="button" class="gooey-pill gooey-pill--cancel" aria-label="Cancel clearing Report B"><span class="visually-hidden">Cancel</span></button>
+                </div>
+              </div>
+            </div>
             <textarea id="textB" name="reportB" spellcheck="false" placeholder="Paste report JSON"></textarea>
             <label class="compare-file" for="fileB">Or choose a file
               <input id="fileB" type="file" accept="application/json,.json">
@@ -132,6 +150,7 @@
     </div>
   </footer>
 
+  <script src="/gooey-delete-confirm.js"></script>
   <script src="/compare-page.js" type="module"></script>
 </body>
 
