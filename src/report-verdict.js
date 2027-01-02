@@ -422,7 +422,7 @@ export function scoreReport(
     const webglRenderer = fingerprints.webgl?.params?.unmaskedRenderer || "";
     const webgpuVendor = fingerprints.webgpu?.adapterInfo?.vendor || "";
     if (/\bintel\b/i.test(webglRenderer) || /^intel$/i.test(webgpuVendor)) {
-      penalize(14, "mac_arm_intel_gpu", "medium", "Client hints report an ARM Mac but the GPU is reported as Intel.", { architecture: "arm", webglRenderer, webgpuVendor });
+      penalize(0, "mac_arm_intel_gpu", "low", "Client hints report an ARM Mac but the GPU is reported as Intel.", { architecture: "arm", webglRenderer, webgpuVendor });
     }
   }
   if (consistency.mobileTouchMismatch) {

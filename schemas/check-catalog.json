@@ -374,8 +374,8 @@
         },
         {
           "id": "mac_arm_intel_gpu",
-          "points": 14,
-          "severity": "medium",
+          "points": 0,
+          "severity": "low",
           "since": "master"
         },
         {
