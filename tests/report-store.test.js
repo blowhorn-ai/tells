@@ -147,6 +147,116 @@ describe("ingest", () => {
 });
 
 describe("compaction", () => {
+  it("skips an opt-out during an archive write while saving the other reports", async () => {
+    const { env, d1, r2 } = setup();
+    await persistReport(env, report(), uuid(1), T0);
+    await persistReport(env, report(), uuid(2), T0);
+    let atPut;
+    const started = new Promise((resolve) => { atPut = resolve; });
+    let releasePut;
+    const held = new Promise((resolve) => { releasePut = resolve; });
+    const put = r2.put.bind(r2);
+    r2.put = async (...args) => {
+      atPut();
+      await held;
+      return put(...args);
+    };
+    const compacting = compactReports(env, T1);
+    await started;
+    let confirmed = false;
+    const removal = worker.fetch(new Request("https://t.example/api/report/forget", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ run_id: uuid(1) })
+    }), env, {}).then((response) => {
+      confirmed = response.ok;
+      return response;
+    });
+    while (!d1.db.prepare("SELECT 1 FROM report_opt_outs WHERE run_id = ?").get(uuid(1))) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    try {
+      expect(confirmed).toBe(false);
+    } finally {
+      releasePut();
+      await Promise.all([compacting, removal]);
+    }
+    expect((await removal).status).toBe(200);
+    expect(d1.db.prepare("SELECT n FROM agg_counts WHERE dim = 'total'").get().n).toBe(1);
+    expect([...r2.objects.values()].map((body) => JSON.parse(gunzipSync(body).toString()).run_id)).toEqual([uuid(2)]);
+    expect(d1.db.prepare("SELECT run_id, state FROM reports").all()).toEqual([{ run_id: uuid(2), state: 1 }]);
+  });
+
+  it("discards an archive attempt when daily cleanup deletes a reserved report", async () => {
+    const { env, d1, r2 } = setup();
+    const fresh = new Date(T0.getTime() + 2 * 60_000);
+    await persistReport(env, report(), uuid(1), T0);
+    await persistReport(env, report(), uuid(2), fresh);
+    const expiresAt = d1.db.prepare("SELECT expires_at FROM reports WHERE run_id = ?").get(uuid(1)).expires_at;
+    const cleanupTime = new Date(expiresAt);
+    const archiveTime = new Date(cleanupTime.getTime() - 60_000);
+
+    let atPut;
+    const started = new Promise((resolve) => { atPut = resolve; });
+    let releasePut;
+    const held = new Promise((resolve) => { releasePut = resolve; });
+    const put = r2.put.bind(r2);
+    r2.put = async (key, body, options) => {
+      atPut(key);
+      await held;
+      return put(key, body, options);
+    };
+    const compacting = compactReports(env, archiveTime);
+    const staleKey = await started;
+    try {
+      expect(await pruneReports(env, cleanupTime)).toBe(true);
+      expect(d1.db.prepare("SELECT run_id FROM reports").all()).toEqual([{ run_id: uuid(2) }]);
+      expect(d1.db.prepare("SELECT COUNT(*) AS n FROM report_archive_attempt").get().n).toBe(1);
+    } finally {
+      releasePut();
+      await compacting;
+    }
+
+    expect(await compacting).toMatchObject({ compacted: 1, pending: false });
+    expect(r2.objects.has(staleKey)).toBe(false);
+    expect(r2.objects.size).toBe(1);
+    const [[key, body]] = [...r2.objects];
+    expect(JSON.parse(gunzipSync(body).toString()).run_id).toBe(uuid(2));
+    expect(d1.db.prepare("SELECT key, reports FROM raw_objects").all()).toEqual([{ key, reports: 1 }]);
+    expect(d1.db.prepare("SELECT n FROM agg_counts WHERE dim = 'total'").get().n).toBe(1);
+  });
+
+  it("prevents an abandoned archive writer from storing a late object", async () => {
+    const { env, d1, r2 } = setup();
+    await persistReport(env, report(), uuid(1), T0);
+    let atPut;
+    const started = new Promise((resolve) => { atPut = resolve; });
+    let releasePut;
+    const held = new Promise((resolve) => { releasePut = resolve; });
+    const put = r2.put.bind(r2);
+    r2.put = async (key, body, options) => {
+      atPut(key);
+      await held;
+      return put(key, body, options);
+    };
+    const abandoned = compactReports(env, T1);
+    const oldKey = await started;
+    r2.put = put;
+    try {
+      expect(await compactReports(env, T1)).toMatchObject({ pending: true, compacted: 0 });
+      d1.db.prepare("UPDATE report_archive_attempt SET started_at = 0").run();
+      expect(await compactReports(env, T1)).toMatchObject({ pending: false, compacted: 1 });
+    } finally {
+      releasePut();
+      await expect(abandoned).rejects.toThrow("Archive attempt was cancelled");
+    }
+    expect(gunzipSync(r2.objects.get(oldKey)).toString()).toBe("");
+    expect(d1.db.prepare("SELECT key FROM raw_objects").all()).toEqual(
+      [...r2.objects.keys()].filter((key) => key !== oldKey).map((key) => ({ key }))
+    );
+    expect(d1.db.prepare("SELECT n FROM agg_counts WHERE dim = 'total'").get().n).toBe(1);
+  });
+
   it("aggregates waiting rows and writes one gzipped object per hour", async () => {
     const { env, d1, r2 } = setup();
     for (let i = 1; i <= 5; i += 1) await persistReport(env, report(), uuid(i), T0);
@@ -155,7 +265,7 @@ describe("compaction", () => {
     expect(r2.calls.put).toBe(1);
     expect(r2.calls.list).toBe(0);
     const [[key, body]] = [...r2.objects];
-    expect(key).toMatch(/^reports\/2026\/11\/25\/10-\d+\.ndjson\.gz$/);
+    expect(key).toMatch(/^reports\/2026\/11\/25\/10-\d+-[0-9a-f-]+\.ndjson\.gz$/);
     const lines = gunzipSync(Buffer.from(body)).toString().trim().split("\n").map((line) => JSON.parse(line));
     expect(lines).toHaveLength(5);
     expect(JSON.stringify(lines)).not.toContain("203.0.113");
@@ -188,7 +298,7 @@ describe("compaction", () => {
     expect(d1.db.prepare("SELECT n FROM agg_counts WHERE dim = 'total'").get().n).toBe(3);
   });
 
-  it("marks nothing when the R2 put fails, and retries under the same key", async () => {
+  it("marks nothing when the R2 put fails and can archive the report on retry", async () => {
     const { env, d1, r2 } = setup();
     await persistReport(env, report(), uuid(1), T0);
     const put = r2.put;
@@ -244,7 +354,7 @@ describe("compaction", () => {
     for (let i = 1; i <= 3; i += 1) await persistReport(env, report(), uuid(i), T0);
     const batch = env.REPORTS.batch.bind(env.REPORTS);
     env.REPORTS.batch = async (statements) => {
-      d1.db.prepare("UPDATE reports SET state = 1").run();
+      if (statements[0]._sql.includes("compaction_conflict")) d1.db.prepare("UPDATE reports SET state = 1").run();
       return batch(statements);
     };
     await expect(compactReports(env, T1)).rejects.toThrow(/constraint/i);

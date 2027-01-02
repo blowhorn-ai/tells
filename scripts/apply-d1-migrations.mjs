@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 export const DATABASE = "blowhorn-tells-reports";
 // 0001 and 0002 are listed because the live database holds their tables but never recorded them as applied (they were
 // created outside wrangler's migrations table). Both only create what is missing (CREATE ... IF NOT EXISTS), and applying them records them as applied.
-export const EXPECTED_PENDING = ["0001_reports.sql", "0002_insights.sql", "0003_shared_reports.sql", "0004_report_agent.sql", "0005_agent_code.sql", "0006_report_opt_outs.sql"];
+export const EXPECTED_PENDING = ["0001_reports.sql", "0002_insights.sql", "0003_shared_reports.sql", "0004_report_agent.sql", "0005_agent_code.sql", "0006_report_opt_outs.sql", "0007_report_archive_attempt.sql"];
 
 export function pendingMigrations(listOutput) {
   return [...new Set(String(listOutput).match(/\b\d{4}_[A-Za-z0-9_-]+\.sql\b/g) || [])];

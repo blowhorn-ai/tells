@@ -263,7 +263,18 @@ export async function forgetReport(env, runId, now = new Date()) {
     ]);
     const marker = await env.REPORTS.prepare("SELECT 1 FROM report_opt_outs WHERE run_id = ? AND expires_at >= ?")
       .bind(runId, expiresAt).first();
-    return Boolean(marker);
+    if (!marker) return false;
+    // A writer that already reserved this run must discard any stale object
+    // before we can confirm removal. The marker still protects future writes
+    // if storage takes too long and we have to return an unconfirmed result.
+    const archived = env.REPORTS.prepare(
+      "SELECT 1 FROM report_archive_attempt WHERE ? IN (SELECT value FROM json_each(run_ids))"
+    ).bind(runId);
+    for (let attempt = 0; attempt < 9; attempt++) {
+      if (!await archived.first()) return true;
+      if (attempt < 8) await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    return false;
   } catch (_) {
     return false;
   }
