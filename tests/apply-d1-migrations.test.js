@@ -10,7 +10,7 @@ const table = (names) => `Migrations to be applied:
 ${names.map((name) => `│ ${name.padEnd(23)} │`).join("\n├─────────────────────────┤\n")}
 └─────────────────────────┘
 `;
-const migrationNames = ["0001_reports.sql", "0002_insights.sql", "0003_shared_reports.sql", "0004_report_agent.sql", "0005_agent_code.sql", "0006_report_opt_outs.sql"];
+const migrationNames = ["0001_reports.sql", "0002_insights.sql", "0003_shared_reports.sql", "0004_report_agent.sql", "0005_agent_code.sql", "0006_report_opt_outs.sql", "0007_report_archive_attempt.sql"];
 const fresh = table(migrationNames);
 const onlyOptOuts = table(["0006_report_opt_outs.sql"]);
 const none = "\n✅ No migrations to apply!\n";

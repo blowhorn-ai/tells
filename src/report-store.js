@@ -10,6 +10,9 @@ import { INFO_REASONS, readUsage } from "./report-catalog.js";
 const CHUNK = 250;
 const MAX_BATCHES = 8;
 const MAX_STATEMENTS = 900;
+const ARCHIVE_RECOVERY_MS = 30 * 60 * 1000;
+const SELECTED_RUNS = "SELECT COUNT(*) FROM reports WHERE received_at < ? AND run_id IN (SELECT value FROM json_each(?))";
+const WAITING_RUNS = `${SELECTED_RUNS} AND state = 0 AND expires_at > ?`;
 
 function hourStart(now) {
   const d = new Date(now);
@@ -93,19 +96,20 @@ function chunkSize(rows) {
 
 // Everything one chunk changes in D1 as a single batch: the aggregates, the raw object records, the state mark
 // and the ledger. D1 runs a batch as one transaction, so it all commits or none of it does.
-function planChunk(env, part, cutoff, expiresAfter, objects, day) {
+function planChunk(env, part, runIds, cutoff, expiresAfter, objects, day, token) {
   const cells = new Map();
   const bump = (d, dim, k) => {
     const id = `${d}\u0000${dim}\u0000${k}`;
     cells.set(id, (cells.get(id) || 0) + 1);
   };
   for (const row of part) aggregateRow(row, bump);
-  // Takes the write lock, then aborts this batch if another compaction already aggregated one of these
-  // rows. NULL violates state.v NOT NULL, so the insert fails and the transaction rolls back instead of
-  // counting those reports again. When every selected row is still waiting, the insert matches nothing.
+  // Fail the transaction if any selected run is no longer eligible. This
+  // includes deletion by the daily cleanup during a live archive attempt.
   const statements = [env.REPORTS.prepare(
-    "INSERT INTO state (k, v) SELECT 'compaction_conflict', NULL WHERE EXISTS (SELECT 1 FROM reports WHERE rowid IN (SELECT value FROM json_each(?)) AND state <> 0)"
-  ).bind(JSON.stringify(part.map((row) => row.id)))];
+    `INSERT INTO state (k, v) SELECT 'compaction_conflict', NULL
+     WHERE (${WAITING_RUNS}) <> ? OR (? IS NOT NULL AND NOT EXISTS
+       (SELECT 1 FROM report_archive_attempt WHERE token = ? AND recovering = 0))`
+  ).bind(cutoff, runIds, expiresAfter, part.length, token, token)];
   for (const [id, n] of cells) {
     const [d, dim, k] = id.split("\u0000");
     statements.push(env.REPORTS.prepare(
@@ -117,8 +121,8 @@ function planChunk(env, part, cutoff, expiresAfter, objects, day) {
     statements.push(env.REPORTS.prepare("INSERT OR REPLACE INTO raw_objects (key, hour, bytes, reports) VALUES (?, ?, ?, ?)")
       .bind(object.key, object.hour, object.bytes, object.reports));
   }
-  statements.push(env.REPORTS.prepare("UPDATE reports SET state = 1 WHERE state = 0 AND rowid <= ? AND received_at < ? AND expires_at > ?")
-    .bind(part[part.length - 1].id, cutoff, expiresAfter));
+  statements.push(env.REPORTS.prepare("UPDATE reports SET state = 1 WHERE run_id IN (SELECT value FROM json_each(?))")
+    .bind(runIds));
   const bytes = objects.reduce((sum, object) => sum + object.bytes, 0);
   statements.push(env.REPORTS.prepare(
     `INSERT INTO ledger (period, d1_writes) VALUES (?, ?)
@@ -130,7 +134,61 @@ function planChunk(env, part, cutoff, expiresAfter, objects, day) {
        ON CONFLICT(k) DO UPDATE SET v = v + excluded.v`
     ).bind(bytes));
   }
+  if (token) statements.push(env.REPORTS.prepare("DELETE FROM report_archive_attempt WHERE token = ?").bind(token));
   return { statements, count: part.length, cells: cells.size, objects: objects.length };
+}
+
+async function recordArchivePut(env, day, bytes) {
+  await env.REPORTS.prepare(
+    `INSERT INTO ledger (period, d1_writes, r2_puts, r2_bytes) VALUES (?, 1, 1, ?)
+     ON CONFLICT(period) DO UPDATE SET d1_writes = d1_writes + 1, r2_puts = r2_puts + 1, r2_bytes = r2_bytes + excluded.r2_bytes`
+  ).bind(day, bytes).run();
+}
+
+async function reserveArchive(env, runIds, count, cutoff, expiresAfter, objects, token, day) {
+  const [reserved] = await env.REPORTS.batch([
+    env.REPORTS.prepare(
+      `INSERT OR IGNORE INTO report_archive_attempt (slot, token, started_at, run_ids, object_keys)
+       SELECT 1, ?, ?, ?, ? WHERE (${WAITING_RUNS}) = ?`
+    ).bind(token, Date.now(), runIds, JSON.stringify(objects.map(({ key }) => key)), cutoff, runIds, expiresAfter, count),
+    env.REPORTS.prepare(
+      `INSERT INTO ledger (period, d1_writes) SELECT ?, 4 WHERE changes() > 0
+       ON CONFLICT(period) DO UPDATE SET d1_writes = d1_writes + excluded.d1_writes`
+    ).bind(day)
+  ]);
+  return reserved.meta.changes > 0;
+}
+
+async function discardArchive(env, token, keys) {
+  const marked = await env.REPORTS.prepare(
+    "UPDATE report_archive_attempt SET recovering = 1, started_at = ? WHERE token = ? AND recovering = 0"
+  ).bind(Date.now(), token).run();
+  // If the commit succeeded but its reply was lost, its archive is valid.
+  if (!marked.meta.changes) return;
+  await env.RAW.delete(keys);
+  await env.REPORTS.prepare("DELETE FROM report_archive_attempt WHERE token = ?").bind(token).run();
+}
+
+async function archiveIsBusy(env, day) {
+  const attempt = await env.REPORTS.prepare("SELECT token, started_at, object_keys FROM report_archive_attempt").first();
+  if (!attempt) return false;
+  const now = Date.now();
+  const stale = now - ARCHIVE_RECOVERY_MS;
+  if (!env.RAW || attempt.started_at > stale) return true;
+  const recovered = await env.REPORTS.prepare(
+    "UPDATE report_archive_attempt SET recovering = 1, started_at = ? WHERE token = ? AND started_at <= ?"
+  ).bind(now, attempt.token, stale).run();
+  if (!recovered.meta.changes) return true;
+  // Overwrite with empty archives before releasing the reservation. These
+  // keys are unique to the abandoned attempt and remain until the R2
+  // lifecycle expires them. A delayed create-only put cannot restore data.
+  const empty = await gzip("");
+  for (const key of JSON.parse(attempt.object_keys)) {
+    await env.RAW.put(key, empty, { httpMetadata: { contentType: "application/gzip" } });
+    await recordArchivePut(env, day, empty.byteLength);
+  }
+  await env.REPORTS.prepare("DELETE FROM report_archive_attempt WHERE token = ?").bind(attempt.token).run();
+  return false;
 }
 
 // The budget state the scheduled job acts on: { skipped: "no-db" }, { skipped: "ledger-unreadable", mode: "off" },
@@ -151,12 +209,12 @@ export async function compactReports(env, now = new Date()) {
   const budget = await readBudgetState(env, now);
   if (budget.skipped) return budget;
   const mode = budget.mode;
-  if (mode === "off") return { mode };
-
-  const cutoff = hourStart(now).toISOString();
   const expiresAfter = now.toISOString();
   const day = expiresAfter.slice(0, 10);
   const total = { mode, compacted: 0, objects: 0, cells: 0 };
+  if (await archiveIsBusy(env, day)) return { ...total, pending: true };
+  if (mode === "off") return { mode };
+  const cutoff = hourStart(now).toISOString();
   for (let batch = 0; batch < MAX_BATCHES; batch += 1) {
     const found = await env.REPORTS.prepare(
       "SELECT rowid AS id, * FROM reports WHERE state = 0 AND received_at < ? AND expires_at > ? ORDER BY rowid LIMIT ?"
@@ -164,11 +222,9 @@ export async function compactReports(env, now = new Date()) {
     const waiting = found?.results || [];
     if (waiting.length === 0) break;
     const part = waiting.slice(0, chunkSize(waiting));
-
-    // Raw objects for exactly this chunk. Each put is counted in the ledger right away, so a retry after a
-    // failed batch never hides an operation. The key depends only on the hour and the first row, so a retry
-    // overwrites it.
+    const runIds = JSON.stringify(part.map((row) => row.run_id));
     const objects = [];
+    let token = null;
     if (env.RAW && (mode === "normal" || mode === "tighten" || mode === "sample")) {
       const groups = new Map();
       for (const row of part) {
@@ -177,20 +233,37 @@ export async function compactReports(env, now = new Date()) {
         if (!groups.has(hour)) groups.set(hour, []);
         groups.get(hour).push(row);
       }
+      if (groups.size) token = crypto.randomUUID();
       for (const [hour, group] of groups) {
         const body = await gzip(`${group.map(rawLine).join("\n")}\n`);
-        const key = `reports/${hour.slice(0, 4)}/${hour.slice(5, 7)}/${hour.slice(8, 10)}/${hour.slice(11, 13)}-${group[0].id}.ndjson.gz`;
-        await env.RAW.put(key, body, { httpMetadata: { contentType: "application/gzip" } });
-        await env.REPORTS.prepare(
-          `INSERT INTO ledger (period, d1_writes, r2_puts, r2_bytes) VALUES (?, 1, 1, ?)
-           ON CONFLICT(period) DO UPDATE SET d1_writes = d1_writes + 1, r2_puts = r2_puts + 1, r2_bytes = r2_bytes + excluded.r2_bytes`
-        ).bind(day, body.byteLength).run();
-        objects.push({ key, hour: `${hour}:00:00.000Z`, bytes: body.byteLength, reports: group.length });
+        const key = `reports/${hour.slice(0, 4)}/${hour.slice(5, 7)}/${hour.slice(8, 10)}/${hour.slice(11, 13)}-${group[0].id}-${token}.ndjson.gz`;
+        objects.push({ key, hour: `${hour}:00:00.000Z`, body, bytes: body.byteLength, reports: group.length });
+      }
+      if (token && !await reserveArchive(env, runIds, part.length, cutoff, expiresAfter, objects, token, day)) {
+        if (await archiveIsBusy(env, day)) return { ...total, pending: true };
+        continue;
       }
     }
 
-    const plan = planChunk(env, part, cutoff, expiresAfter, objects, day);
-    await env.REPORTS.batch(plan.statements);
+    let plan;
+    try {
+      plan = planChunk(env, part, runIds, cutoff, expiresAfter, objects, day, token);
+      for (const { key, body, bytes } of objects) {
+        const stored = await env.RAW.put(key, body, {
+          onlyIf: new Headers({ "If-None-Match": "*" }),
+          httpMetadata: { contentType: "application/gzip" }
+        });
+        await recordArchivePut(env, day, stored === null ? 0 : bytes);
+        if (stored === null) throw new Error("Archive attempt was cancelled");
+      }
+      await env.REPORTS.batch(plan.statements);
+    } catch (error) {
+      if (token) await discardArchive(env, token, objects.map(({ key }) => key));
+      const matching = await env.REPORTS.prepare(`SELECT (${SELECTED_RUNS}) AS n`).bind(cutoff, runIds).first();
+      if (matching.n === part.length) throw error;
+      // Opt-out or retention cleanup removed a run. Re-read the waiting rows.
+      continue;
+    }
     total.compacted += plan.count;
     total.objects += plan.objects;
     total.cells += plan.cells;

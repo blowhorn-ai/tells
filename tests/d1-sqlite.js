@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 export function createD1() {
   const db = new DatabaseSync(":memory:");
-  for (const file of ["0001_reports.sql", "0002_insights.sql", "0003_shared_reports.sql", "0004_report_agent.sql", "0005_agent_code.sql", "0006_report_opt_outs.sql"]) db.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
+  for (const file of ["0001_reports.sql", "0002_insights.sql", "0003_shared_reports.sql", "0004_report_agent.sql", "0005_agent_code.sql", "0006_report_opt_outs.sql", "0007_report_archive_attempt.sql"]) db.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
   const stats = { statements: 0, failNext: false };
   const queries = [];
   const statement = (sql, params = []) => (queries.push(sql), {
@@ -58,7 +58,12 @@ export function createR2() {
   return {
     objects,
     calls,
-    async put(key, body) { calls.put += 1; objects.set(key, body); },
+    async put(key, body, options) {
+      calls.put += 1;
+      if (options?.onlyIf?.get("If-None-Match") === "*" && objects.has(key)) return null;
+      objects.set(key, body);
+      return { key };
+    },
     async delete(keys) { calls.delete += 1; for (const key of [].concat(keys)) objects.delete(key); },
     async get() { calls.get += 1; return null; },
     async list() { calls.list += 1; return { objects: [] }; }
