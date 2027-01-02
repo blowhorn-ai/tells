@@ -141,7 +141,10 @@ node bin/tells.js</code></pre>
           <code>Looks human: 96/100, no signals flagged; 6 of 6 evidence checks ran.</code> It lists
           any evidence check that did not run, and it only says "no signals flagged" without
           qualification when every check ran. Read <code>verdict.coverage</code> for the same facts
-          as data.</li>
+          as data. A <code>likely_bot</code> run that holds proof of automation reads
+          <code>This is a bot</code>, with the agent named when its own page elements were seen, such as
+          <code>This is a bot (Muse)</code>. Any other <code>likely_bot</code> run reads
+          <code>Looks like a bot</code>. Branch on <code>verdict.classification</code>, not on this wording.</li>
         <li><code>verdict.reasons</code> is the evidence: one entry per finding, each with an
           <code>id</code>, a <code>severity</code> of high, medium or low, a plain-words
           <code>message</code>, and the readings it came from.</li>

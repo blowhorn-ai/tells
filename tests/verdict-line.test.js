@@ -34,6 +34,6 @@ describe("verdictLine", () => {
       coverage: { level: "low", checked: ["ip_intelligence"], unchecked: [] },
       reasons: [{ id: "navigator_webdriver", severity: "high", points: 60 }]
     });
-    expect(line).toBe('Looks like a bot: 40/100, 1 signal flagged, led by "WebDriver detected"; 1 of 1 evidence check ran.');
+    expect(line).toBe('This is a bot: 40/100, 1 signal flagged, led by "WebDriver detected"; 1 of 1 evidence check ran.');
   });
 });

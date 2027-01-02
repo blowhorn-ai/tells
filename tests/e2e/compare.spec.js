@@ -62,7 +62,7 @@ test("compare view loads, rejects invalid input, and shows a verdict difference"
   await page.locator("#textB").fill(JSON.stringify(bot));
   await page.getByRole("button", { name: "Compare" }).click();
   await expect(page.locator("#verdictDiff")).toContainText("Looks human");
-  await expect(page.locator("#verdictDiff")).toContainText("Looks like a bot");
+  await expect(page.locator("#verdictDiff")).toContainText("This is a bot");
   await expect(page.locator("#verdictDiff")).toContainText("92");
   await expect(page.locator("#verdictDiff")).toContainText("18");
   await expect(page.locator("#verdictDiff")).toContainText("WebDriver detected");

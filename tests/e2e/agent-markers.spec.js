@@ -119,6 +119,8 @@ for (const [when, early] of [["added after load", false], ["already there at boo
     expect(body.client.tells.agentMarkers.found).toEqual(["muse-overlay-host"]);
     expect(markerReasons(body)).toHaveLength(1);
     expect(body.verdict.classification).toBe("likely_bot");
+    expect(body.verdict.one_line).toMatch(/^This is a bot \(Muse\): /);
+    await expect(page.locator("#verdictWord")).toHaveText("This is a bot (Muse)");
   });
 }
 

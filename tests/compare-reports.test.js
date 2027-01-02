@@ -103,7 +103,7 @@ describe("compareReports", () => {
     expectSchema(comparison);
     expect(comparison.verdict.changed).toBe(true);
     expect(comparison.verdict.left.label).toBe("Looks human");
-    expect(comparison.verdict.right.label).toBe("Looks like a bot");
+    expect(comparison.verdict.right.label).toBe("This is a bot");
     expect(comparison.verdict.left.score).toBe(92);
     expect(comparison.verdict.right.score).toBe(20);
     expect(comparison.verdict.reasonChanges).toEqual([

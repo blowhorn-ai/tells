@@ -473,7 +473,7 @@ test.describe("verdict explanation behavior", () => {
           score: 30,
           classification: "likely_bot",
           risk: "high",
-          one_line: 'Looks like a bot: 30/100, 4 signals flagged, led by "Tor exit address"; 1 of 3 evidence checks ran (not run: WebRTC, pointer and key input).',
+          one_line: 'This is a bot: 30/100, 4 signals flagged, led by "Tor exit address"; 1 of 3 evidence checks ran (not run: WebRTC, pointer and key input).',
           classification_rule: "decisive:navigator_webdriver",
           category_caps: [{ category: "network", raw_points: 80, cap: 45 }],
           coverage: { level: "low", checked: ["ip_intelligence"], unchecked: ["webrtc", "behavior"] },
@@ -514,7 +514,8 @@ test.describe("verdict explanation behavior", () => {
     await expect(details).toContainText("Network cap (45 max)");
     await expect(details).toContainText("+35");
     await expect(details).toContainText("1 informational finding (0 points) did not affect the score.");
-    await expect(details).toContainText("decisive automation marker fired: WebDriver detected.");
+    await expect(details).toContainText("This is a bot, because a decisive automation marker fired: WebDriver detected.");
+    await expect(page.locator("#verdictWord")).toHaveText("This is a bot");
     await expect(details).toContainText("Evidence coverage: 1 of 3 evidence checks ran (low). Not run: WebRTC, pointer and key input.");
     await expect(details.locator('a[href="/methodology/"]')).toHaveText("How Tells scores");
 
@@ -528,6 +529,7 @@ test.describe("verdict explanation behavior", () => {
     await page.locator("#runBtn").click();
     await expect(page.locator("#runBtn")).toBeEnabled({ timeout: 20_000 });
     await expect(details.locator(".verdict-math")).toHaveCount(0);
+    await expect(page.locator("#verdictWord")).toHaveText("Looks like a bot");
     await expect(details).toContainText("Classified from the 0–100 score.");
   });
 

@@ -9,7 +9,8 @@
 
 import catalog from "../schemas/check-catalog.json" with { type: "json" };
 import { CHECKS, CHECK_STATUS, buildCheckRows, concernSummary } from "../public/checks-view-model.js";
-import { verdictWord } from "../public/voice.js";
+import { PROVEN_BOT_WORD, verdictWord } from "../public/voice.js";
+import { proofReason } from "../public/verdict-proof.js";
 import { currentMode } from "./report-catalog.js";
 
 export const SHARE_DAYS = 30;
@@ -58,6 +59,8 @@ export function redactForShare(report, now = new Date()) {
     scored_at: now.toISOString(),
     score: Number.isFinite(verdict.score) ? verdict.score : null,
     classification: short(verdict.classification, 32),
+    // Whether the run held proof, so the copy says the same as the result page. Never which agent it was.
+    proven: verdict.classification === "likely_bot" && proofReason(reasons) !== null,
     risk: short(verdict.risk, 16),
     checks,
     // Fixed names only: no claim and no id reaches a shared copy.
@@ -188,7 +191,7 @@ export function renderSharePage(record) {
   const score = Number.isFinite(record.score) ? `${record.score} out of 100. Higher is more human.` : "No score.";
   return shell("A shared Tells result", `    <section class="panel card card-paper share-summary">
       <p class="muted">A shared Tells result</p>
-      <h1>${escapeHtml(verdictWord(record.classification))}</h1>
+      <h1>${escapeHtml(record.proven === true ? PROVEN_BOT_WORD : verdictWord(record.classification))}</h1>
       <p>${escapeHtml(score)}</p>
 ${record.agents?.length ? `      <p>Agent identified: <strong>${escapeHtml(record.agents.join(" and "))}</strong></p>\n` : ""}    </section>
     <section class="panel card card-paper">

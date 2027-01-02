@@ -673,7 +673,7 @@ describe("buildVerdictExplanation", () => {
     });
     expect(clamped.math.clampedToZero).toBe(true);
     expect(clamped.math.finalScore).toBe(0);
-    expect(clamped.ruleText).toContain("decisive automation marker fired: WebDriver detected.");
+    expect(clamped.ruleText).toBe("This is a bot, because a decisive automation marker fired: WebDriver detected.");
   });
 
   it("explains high_severity_cap and handles missing optional fields safely", () => {

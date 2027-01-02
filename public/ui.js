@@ -336,7 +336,7 @@ export function renderVerdictCard(report = null, emptyState = "pending") {
   if (!card) return;
   const verdict = report?.verdict || {};
   const score = report && Number.isFinite(verdict.score) ? verdict.score : null;
-  $("#verdictWord").textContent = verdictWord(report ? verdict.classification : emptyState);
+  $("#verdictWord").textContent = report ? verdictWord(verdict.classification, verdict.reasons) : verdictWord(emptyState);
   $("#verdictWord").dataset.risk = report && verdict.risk ? verdict.risk : emptyState;
   $("#verdictScore").textContent = score == null ? "–" : String(score);
   // The server's one-line verdict. An older report, or a run with no verdict, has none and the line stays hidden.

@@ -1,4 +1,5 @@
 import { reasonHeadline } from "./checks-view-model.js";
+import { proofReason, provenAgent } from "./verdict-proof.js";
 
 const FIGURES = {
   inspector: { src: "https://blowhorn.ai/assets/brand/mascot/locked-6/major-6-head.webp", alt: "Major Blowhorn, a teal rooster in a drill sergeant's campaign hat, shouting into his bullhorn" },
@@ -40,6 +41,9 @@ export function verdictVoice(classification, reasons = []) {
     const top = [...reasons].sort((a, b) => (SEVERITY_RANK[b.severity] || 0) - (SEVERITY_RANK[a.severity] || 0))[0];
     return { ...voice, line: `Top signal: ${reasonHeadline(top.id)}`, figure: FIGURES[voice.figure] };
   }
+  if (classification === "likely_bot" && proofReason(reasons)) {
+    return { ...voice, title: "Busted. You are a bot.", figure: FIGURES[voice.figure] };
+  }
   return { ...voice, figure: FIGURES[voice.figure] };
 }
 
@@ -56,7 +60,14 @@ const VERDICT_WORDS = {
   likely_bot: "Looks like a bot"
 };
 
-export function verdictWord(classification) {
+// Said when the report holds proof (verdict-proof.js), and never for a low score alone.
+export const PROVEN_BOT_WORD = "This is a bot";
+
+export function verdictWord(classification, reasons = []) {
+  if (classification === "likely_bot" && proofReason(reasons)) {
+    const agent = provenAgent(reasons);
+    return agent ? `${PROVEN_BOT_WORD} (${agent})` : PROVEN_BOT_WORD;
+  }
   return VERDICT_WORDS[classification] || VERDICT_WORDS.pending;
 }
 

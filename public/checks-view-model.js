@@ -1,5 +1,6 @@
 import { classifyAgentMarkers, describeAgentMarkers } from "./agent-markers.js";
 import { classifyPointerTells } from "./pointer-tells.js";
+import { proofReason } from "./verdict-proof.js";
 import { buildExtensionInsights, extensionMethodLabel, namedExtensions } from "./extension-insights.js";
 import { STABILITY_SURFACES } from "./fingerprint-stability.js";
 import { DNS_RESOLVER_STATUSES } from "./dns-resolver-status.js";
@@ -802,9 +803,10 @@ export function buildVerdictExplanation(verdict) {
       ruleText = "Capped at Hard to tell because at least one high-severity finding fired.";
     } else if (rule.startsWith("decisive:")) {
       const id = rule.slice("decisive:".length).trim();
-      ruleText = id
-        ? `Classified as Looks like a bot because a decisive automation marker fired: ${reasonHeadline(id)}.`
-        : "Classified as Looks like a bot because a decisive automation marker fired.";
+      const proof = proofReason(verdict.reasons);
+      const lead = proof ? "This is a bot," : "Classified as Looks like a bot";
+      const fired = proof ? proof.id : id;
+      ruleText = `${lead} because a decisive automation marker fired${fired ? `: ${reasonHeadline(fired)}` : ""}.`;
     } else {
       ruleText = `Classification rule: ${rule}.`;
     }

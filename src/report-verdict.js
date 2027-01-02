@@ -14,6 +14,7 @@ import { HEADER_REASON_IDS } from "./server-signals.js";
 import { DNS_RESOLVER_STATUSES } from "../public/dns-resolver-status.js";
 import { sameTimezone } from "./timezone.js";
 import { reasonHeadline } from "../public/checks-view-model.js";
+import { verdictWord } from "../public/voice.js";
 import {
   collectClientHintHighEntropyMismatches,
   collectLocaleRegions,
@@ -230,7 +231,8 @@ export function enrichClientConsistency(client, server) {
   return { ...client, consistency };
 }
 
-// Reasons that are certain automation markers, not suggestions. Each one alone means likely_bot.
+// Reasons that are certain automation markers, not suggestions. Each one alone means likely_bot. Whether the page
+// then states it as a fact is a separate, shorter list: PROOF_REASON_IDS in public/verdict-proof.js.
 export const DECISIVE_REASON_IDS = new Set([
   "navigator_webdriver",
   "client_headless_user_agent",
@@ -515,7 +517,6 @@ export function scoreReport(
   return { score, classification, classification_rule: classificationRule, risk, one_line: verdictLine({ score, classification, coverage, reasons }), coverage, reasons, ...(categoryCaps.length ? { category_caps: categoryCaps } : {}) };
 }
 
-const LINE_WORD = { likely_human: "Looks human", suspicious: "Hard to tell", likely_bot: "Looks like a bot" };
 const COVERAGE_NAME = {
   ip_intelligence: "IP reputation",
   managed_bot_score: "Cloudflare bot score",
@@ -531,7 +532,7 @@ const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 // the checks that did not (never read as clean) and the findings that fired, and it names nothing the report
 // does not hold. "No signals flagged" is only said when every evidence check ran.
 export function verdictLine({ score, classification, coverage, reasons }) {
-  const word = LINE_WORD[classification] || "Not scored";
+  const word = verdictWord(classification, reasons);
   const ran = coverage.checked.length;
   const total = ran + coverage.unchecked.length;
   const missing = coverage.unchecked.map((id) => COVERAGE_NAME[id] || id);

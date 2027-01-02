@@ -85,7 +85,7 @@ function verdictSide(report) {
   const classification = typeof verdict.classification === "string" ? verdict.classification : null;
   const score = Number.isFinite(Number(verdict.score)) ? Number(verdict.score) : null;
   return {
-    label: KNOWN_VERDICTS.has(classification) ? verdictWord(classification) : "No label",
+    label: KNOWN_VERDICTS.has(classification) ? verdictWord(classification, verdict.reasons) : "No label",
     score,
     classification
   };

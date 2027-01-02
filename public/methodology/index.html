@@ -60,8 +60,18 @@
       <ul>
         <li>75 and up is <code>likely_human</code>. The page says Looks human. Risk is low.</li>
         <li>45 to 74 is <code>suspicious</code>. The page says Hard to tell. Risk is medium.</li>
-        <li>Under 45 is <code>likely_bot</code>. The page says Looks like a bot. Risk is high.</li>
+        <li>Under 45 is <code>likely_bot</code>. The page says Looks like a bot, or This is a bot when the
+          report holds proof. Risk is high.</li>
       </ul>
+      <p><strong>This is a bot</strong> is a statement of fact, so it needs more than a low score. It takes a
+        finding that a person using the browser does not produce, with or without ordinary extensions and
+        assistive tools: the WebDriver flag, a headless user agent, an automation driver's globals or
+        document keys, a browser agent's own page elements, or a mouse event with a twist. When the
+        agent's page elements say which one it is, the verdict names it, as in This is a bot (Muse). A low
+        score with none of these still says Looks like a bot. So do four decisive findings that a person can
+        set off: scripted input (keyboard-navigation extensions click this way), a redefined or patched
+        WebDriver flag (some privacy extensions do this), and a mouse press with zero pressure (a screen reader or
+        voice control pressing a button in Chromium). The wording never changes the score or the class.</p>
       <p>A run carrying a high severity finding is at most <code>suspicious</code>, whatever the
         score: a high finding never reads as human. A run with no pointer or key input
         observed is reported as no input, not as automated input: it warns, and it costs

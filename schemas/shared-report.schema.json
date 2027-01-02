@@ -12,6 +12,7 @@
     "scored_at": { "type": "string", "format": "date-time" },
     "score": { "type": ["number", "null"] },
     "classification": { "type": ["string", "null"], "maxLength": 32 },
+    "proven": { "type": "boolean", "description": "True when the run held proof of automation, so the page says This is a bot. Absent in copies made before it was added, which keep Looks like a bot." },
     "risk": { "type": ["string", "null"], "maxLength": 16 },
     "agents": { "type": "array", "items": { "enum": ["Claude in Chrome", "Muse"] }, "description": "Browser agents observed driving the run, by fixed name. Absent in records made before issue #224." },
     "checks": {
