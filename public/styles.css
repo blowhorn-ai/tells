@@ -1643,6 +1643,20 @@ input:focus {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
+@media (forced-colors: active) {
+  .check-filter[aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+    box-shadow: none;
+  }
+
+  .check-filter[aria-pressed="true"] .check-filter-count {
+    color: HighlightText;
+  }
+}
+
 .check-filter-count {
   color: var(--ink-muted);
   font-family: var(--mono);
